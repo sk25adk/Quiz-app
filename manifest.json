@@ -1,0 +1,15 @@
+{
+  "name": "QuizVerse",
+  "short_name": "QuizVerse",
+  "description": "Interactive web development quizzes, leaderboards and gamified learning.",
+  "start_url": "/Quiz%20app/dashboard.php",
+  "scope": "/Quiz%20app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1020",
+  "theme_color": "#6366f1",
+  "lang": "en",
+  "icons": [
+    { "src": "/Quiz%20app/assets/icons/icons.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

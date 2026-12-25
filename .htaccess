@@ -1,0 +1,12 @@
+# Protect sensitive config and database files
+<FilesMatch "\.(sql|ini|log|md)$">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^config/ - [F,L]
+    RewriteRule ^database/ - [F,L]
+</IfModule>
