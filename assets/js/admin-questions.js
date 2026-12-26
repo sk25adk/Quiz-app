@@ -8,6 +8,10 @@
     var filterDiff = document.getElementById('filterDifficulty');
     var exportCsvBtn = document.getElementById('exportCsvBtn');
     var exportJsonBtn = document.getElementById('exportJsonBtn');
+    var bulkActionSel = document.getElementById('bulkAction');
+    var bulkBtn = document.getElementById('bulkBtn');
+    var bulkSelected = document.getElementById('bulkSelected');
+    var pickAll = document.getElementById('pickAll');
 
     var qModal = document.getElementById('questionModal');
     var qModalTitle = document.getElementById('qModalTitle');
@@ -23,6 +27,8 @@
     var inpCodeSnippet = document.getElementById('qCodeSnippet');
     var inpMediaType = document.getElementById('qMediaType');
     var inpMediaUrl = document.getElementById('qMediaUrl');
+    var inpMathLatex = document.getElementById('qMathLatex');
+    var inpMediaAlt = document.getElementById('qMediaAlt');
     var grpMediaUrl = document.getElementById('qMediaUrlGroup');
     var grpOptions = document.getElementById('qOptionsBlock');
     var grpCorMcq = document.getElementById('qCorrectMcqGroup');
@@ -136,7 +142,7 @@
                 countLabel.textContent = total + (total === 1 ? ' question' : ' questions');
 
                 if (!questionsCache.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">No questions match your filters.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No questions match your filters.</td></tr>';
                     return;
                 }
 
@@ -145,6 +151,7 @@
                     var badges = '';
                     if (qType !== 'mcq') badges += ' <span class="type-pill">' + QuizAPI.escapeHtml(QuizRich.typeLabel(qType)) + '</span>';
                     if (q.code_snippet) badges += ' <span class="type-pill type-code">Code</span>';
+                    if (q.math_latex) badges += ' <span class="type-pill type-math">Math</span>';
                     if (q.media_type && q.media_type !== 'none') badges += ' <span class="type-pill type-media">' + QuizAPI.escapeHtml(q.media_type) + '</span>';
                     var ansDisp = qType === 'mcq' ? q.correct_option : (q.correct_answer || q.correct_option);
                     var snippet = q.explanation
@@ -152,6 +159,7 @@
                         : '';
                     return (
                         '<tr>' +
+                            '<td><input type="checkbox" class="rowPick" data-id="' + q.id + '" aria-label="Select question ' + q.id + '"></td>' +
                             '<td class="q-col"><strong>' + QuizAPI.escapeHtml(q.question_text) + '</strong>' + badges + snippet + '</td>' +
                             '<td><span class="cat-tag" style="--tag-color:' + QuizAPI.escapeHtml(q.accent_color) + '">' + QuizAPI.escapeHtml(q.category_name) + '</span></td>' +
                             '<td><span class="diff-pill diff-' + QuizAPI.escapeHtml(q.difficulty) + '">' + QuizAPI.escapeHtml(q.difficulty) + '</span></td>' +
@@ -165,11 +173,68 @@
                         '</tr>'
                     );
                 }).join('');
+                updateBulkSelected();
             })
             .catch(function (err) {
                 showPageAlert(err.message, 'error');
-                tbody.innerHTML = '<tr><td colspan="5" class="table-empty">Could not load questions.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Could not load questions.</td></tr>';
             });
+    }
+
+    function selectedIds() {
+        var ids = [];
+        tbody.querySelectorAll('.rowPick:checked').forEach(function (cb) {
+            ids.push(parseInt(cb.getAttribute('data-id'), 10));
+        });
+        return ids;
+    }
+
+    function updateBulkSelected() {
+        if (!bulkSelected) return;
+        bulkSelected.textContent = selectedIds().length + ' selected';
+    }
+
+    if (pickAll) {
+        pickAll.addEventListener('change', function () {
+            var checked = pickAll.checked;
+            tbody.querySelectorAll('.rowPick').forEach(function (cb) { cb.checked = checked; });
+            updateBulkSelected();
+        });
+    }
+
+    tbody.addEventListener('change', function (e) {
+        if (e.target.classList && e.target.classList.contains('rowPick')) updateBulkSelected();
+    });
+
+    if (bulkBtn) {
+        bulkBtn.addEventListener('click', function () {
+            var ids = selectedIds();
+            if (!ids.length) {
+                showPageAlert('Select at least one question first.', 'error');
+                return;
+            }
+            var action = bulkActionSel ? bulkActionSel.value : 'delete';
+            var isDelete = action === 'delete';
+
+            window.confirmAction({
+                title: isDelete ? 'Delete questions' : 'Duplicate questions',
+                message: ids.length + ' question(s) will be ' + (isDelete ? 'permanently deleted.' : 'copied with "(copy)" appended to the text.'),
+                confirmText: isDelete ? 'Delete' : 'Duplicate',
+                danger: isDelete
+            }).then(function (ok) {
+                if (!ok) return;
+                bulkBtn.disabled = true;
+                QuizAPI.post('../api/admin/questions.php', { action: 'bulk', ids: ids, bulk_action: action })
+                    .then(function (res) {
+                        showPageAlert((res.count || 0) + ' question(s) ' + (isDelete ? 'deleted.' : 'duplicated.'), 'success');
+                        loadQuestions();
+                    })
+                    .catch(function (err) {
+                        showPageAlert(err.message, 'error');
+                        bulkBtn.disabled = false;
+                    });
+            });
+        });
     }
 
     function openQuestionModal(question) {
@@ -186,6 +251,8 @@
             inpCodeSnippet.value = question.code_snippet || '';
             inpMediaType.value = question.media_type || 'none';
             inpMediaUrl.value = question.media_url || '';
+            inpMathLatex.value = question.math_latex || '';
+            inpMediaAlt.value = question.media_alt || '';
             inpCorrect.value = question.correct_option;
             inpCorrectTf.value = (question.correct_answer === 'FALSE' || question.correct_option === 'B') ? 'FALSE' : 'TRUE';
             inpCorrectShort.value = question.question_type === 'short_answer' ? (question.correct_answer || '') : '';
@@ -294,6 +361,35 @@
             correctOption = 'A';
         }
 
+        var mediaType = inpMediaType.value;
+        var mediaUrl = inpMediaUrl.value.trim();
+        if (mediaType !== 'none') {
+            if (!mediaUrl) {
+                showModalAlert(qModalAlert, 'A URL is required when media is set.', 'error');
+                inpMediaUrl.focus();
+                return;
+            }
+            var allowed = {
+                image: ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+                video: ['mp4', 'webm', 'ogv', 'ogg', 'm4v'],
+                audio: ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'],
+            }[mediaType] || [];
+            var ext = mediaUrl.split('?')[0].split('#')[0].split('.').pop().toLowerCase();
+            if (allowed.indexOf(ext) === -1) {
+                showModalAlert(qModalAlert, 'Unsupported file type for ' + mediaType + '. Use ' + allowed.join(', ') + '.', 'error');
+                inpMediaUrl.focus();
+                return;
+            }
+        }
+        if (inpCodeSnippet.value.length > 20000) {
+            showModalAlert(qModalAlert, 'Code snippet is too long (max 20000 characters).', 'error');
+            return;
+        }
+        if (inpMathLatex.value.length > 4000) {
+            showModalAlert(qModalAlert, 'Math expression is too long (max 4000 characters).', 'error');
+            return;
+        }
+
         var payload = {
             action: isEdit ? 'update' : 'create',
             category_id: parseInt(inpCat.value, 10) || 0,
@@ -301,8 +397,10 @@
             question_type: qType,
             code_language: inpCodeLang.value,
             code_snippet: inpCodeSnippet.value,
-            media_type: inpMediaType.value,
-            media_url: inpMediaUrl.value.trim(),
+            media_type: mediaType,
+            media_url: mediaUrl,
+            media_alt: inpMediaAlt.value.trim(),
+            math_latex: inpMathLatex.value.trim(),
             correct_option: correctOption,
             correct_answer: correctAnswer,
             question_text: inpText.value.trim(),

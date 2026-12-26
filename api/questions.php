@@ -41,6 +41,18 @@ try {
         jsonResponse(['success' => false, 'error' => 'This category is currently disabled.'], 403);
     }
 
+    $seed = isset($_GET['seed']) && $_GET['seed'] !== '' ? (int)$_GET['seed'] : random_int(1, 1000000);
+    if ($seed <= 0) $seed = random_int(1, 1000000);
+
+    $ids = [];
+    if (isset($_GET['ids']) && $_GET['ids'] !== '') {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', explode(',', (string)$_GET['ids'])),
+            function ($v) { return $v > 0; }
+        )));
+        if (count($ids) > 100) $ids = array_slice($ids, 0, 100);
+    }
+
     $params = [':cid' => (int)$category['id']];
     $diffSql = '';
     if (in_array($difficulty, $allowedDiffs, true)) {
@@ -48,28 +60,49 @@ try {
         $params[':diff'] = $difficulty;
     }
 
-    $qSql = "
-        SELECT id, difficulty, question_type, question_text, code_snippet, code_language,
-               media_type, media_url, option_a, option_b, option_c, option_d
-        FROM questions
-        WHERE category_id = :cid{$diffSql}
-        ORDER BY RAND()
-        LIMIT {$limit}
-    ";
-    $qStmt = $pdo->prepare($qSql);
-    $qStmt->execute($params);
+    if ($ids) {
+        $placeholders = [];
+        $qParams = [':cid' => (int)$category['id']];
+        foreach ($ids as $i => $id) {
+            $key = ':id' . $i;
+            $placeholders[] = $key;
+            $qParams[$key] = $id;
+        }
+        $qSql = "
+            SELECT id, difficulty, question_type, question_text, code_snippet, code_language,
+                   media_type, media_url, media_alt, math_latex, option_a, option_b, option_c, option_d
+            FROM questions
+            WHERE category_id = :cid AND id IN (" . implode(',', $placeholders) . "){$diffSql}
+        ";
+        $qStmt = $pdo->prepare($qSql);
+        $qStmt->execute($qParams);
+    } else {
+        $qSql = "
+            SELECT id, difficulty, question_type, question_text, code_snippet, code_language,
+                   media_type, media_url, media_alt, math_latex, option_a, option_b, option_c, option_d
+            FROM questions
+            WHERE category_id = :cid{$diffSql}
+            ORDER BY RAND({$seed})
+            LIMIT {$limit}
+        ";
+        $qStmt = $pdo->prepare($qSql);
+        $qStmt->execute($params);
+    }
     $rows = $qStmt->fetchAll();
 
     if (empty($rows)) {
         jsonResponse(['success' => false, 'error' => 'No questions found for this selection.'], 404);
     }
 
-    $questions = array_map('serializePublicQuestion', $rows);
+    $questions = array_map(function ($row) use ($seed) {
+        return serializePublicQuestion($row, $seed);
+    }, $rows);
 
     // Store active quiz start metadata in session for basic integrity
     $_SESSION['active_quiz'] = [
         'category_id'  => (int)$category['id'],
         'question_ids' => array_column($questions, 'id'),
+        'seed'         => $seed,
         'started_at'   => time(),
     ];
 
@@ -89,6 +122,7 @@ try {
             'time_limit_seconds' => $timeLimit,
         ],
         'questions' => $questions,
+        'seed'      => $seed,
     ]);
 } catch (PDOException $e) {
     jsonResponse(['success' => false, 'error' => 'Could not load quiz questions.'], 500);

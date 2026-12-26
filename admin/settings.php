@@ -102,6 +102,14 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             </div>
 
+            <div class="quiz-card settings-card">
+                <h2>Maintenance Mode</h2>
+                <p class="settings-desc">Put the public site on maintenance. Players are redirected to a maintenance page; admins keep access.</p>
+                <div id="maintenanceStatus" class="table-sub" style="margin-bottom: 0.75rem;">Loading…</div>
+                <button type="button" class="btn btn-danger" id="toggleMaintenanceBtn">Enable Maintenance Mode</button>
+            </div>
+        </div>
+
             <div class="settings-save-bar">
                 <button type="submit" class="btn btn-primary btn-lg" id="saveSettingsBtn">Save Settings</button>
             </div>

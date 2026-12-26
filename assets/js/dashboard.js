@@ -57,8 +57,9 @@
             });
     }
 
-    function loadHistory() {
-        QuizAPI.get('api/history.php')
+    function loadHistory(page) {
+        page = page || 1;
+        QuizAPI.get('api/history.php?page=' + page + '&per_page=10')
             .then(function (res) {
                 var stats = res.stats || {};
                 document.getElementById('statAttempts').textContent = stats.total_attempts || 0;
@@ -67,9 +68,10 @@
                 document.getElementById('statCorrect').textContent = stats.total_correct || 0;
 
                 var list = res.history || [];
+                var pag = res.pagination || { page: 1, per_page: 10, total: 0, total_pages: 1 };
                 if (!list.length) {
                     historyBody.innerHTML = '<tr><td colspan="5" class="table-empty">No quizzes played yet. Pick a category above to start!</td></tr>';
-                    renderPagination(0, 0);
+                    renderPagination(pag.page, pag.total_pages, function (p) { loadHistory(p); });
                     return;
                 }
 
@@ -87,38 +89,29 @@
                     );
                 });
 
-                var PAGE_SIZE = 10;
-                var currentPage = 1;
-                var totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-
-                function renderPage() {
-                    var start = (currentPage - 1) * PAGE_SIZE;
-                    historyBody.innerHTML = rows.slice(start, start + PAGE_SIZE).join('');
-                    renderPagination(currentPage, totalPages);
-                }
-
-                function renderPagination(page, total) {
-                    var wrap = document.getElementById('historyPagination');
-                    if (!wrap) return;
-                    if (total <= 1) { wrap.innerHTML = ''; return; }
-                    wrap.innerHTML =
-                        '<button type="button" class="btn btn-ghost btn-sm" data-page="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '>Prev</button>' +
-                        '<span class="pagination-info">Page ' + page + ' of ' + total + '</span>' +
-                        '<button type="button" class="btn btn-ghost btn-sm" data-page="' + (page + 1) + '"' + (page === total ? ' disabled' : '') + '>Next</button>';
-                    wrap.querySelectorAll('[data-page]').forEach(function (btn) {
-                        btn.addEventListener('click', function () {
-                            var p = parseInt(btn.getAttribute('data-page'), 10);
-                            if (p >= 1 && p <= total && p !== page) { currentPage = p; renderPage(); }
-                        });
-                    });
-                }
-
-                renderPage();
+                historyBody.innerHTML = rows.join('');
+                renderPagination(pag.page, pag.total_pages, function (p) { loadHistory(p); });
             })
             .catch(function () {
                 historyBody.innerHTML = '<tr><td colspan="5" class="table-empty">Could not load attempt history.</td></tr>';
-                renderPagination(0, 0);
+                renderPagination(0, 0, function () {});
             });
+    }
+
+    function renderPagination(page, total, onPage) {
+        var wrap = document.getElementById('historyPagination');
+        if (!wrap) return;
+        if (total <= 1) { wrap.innerHTML = ''; return; }
+        wrap.innerHTML =
+            '<button type="button" class="btn btn-ghost btn-sm" data-page="' + (page - 1) + '"' + (page === 1 ? ' disabled' : '') + '>Prev</button>' +
+            '<span class="pagination-info">Page ' + page + ' of ' + total + '</span>' +
+            '<button type="button" class="btn btn-ghost btn-sm" data-page="' + (page + 1) + '"' + (page === total ? ' disabled' : '') + '>Next</button>';
+        wrap.querySelectorAll('[data-page]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var p = parseInt(btn.getAttribute('data-page'), 10);
+                if (p >= 1 && p <= total && p !== page) onPage(p);
+            });
+        });
     }
 
     loadCategories();

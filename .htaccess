@@ -10,3 +10,5 @@ Options -Indexes
     RewriteRule ^config/ - [F,L]
     RewriteRule ^database/ - [F,L]
 </IfModule>
+
+ErrorDocument 404 /404.php

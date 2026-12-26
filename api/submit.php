@@ -47,6 +47,7 @@ try {
         }
     }
     $questionIds = array_values(array_unique($questionIds));
+    $seed = isset($input['seed']) ? (int)$input['seed'] : null;
 
     if (empty($questionIds)) {
         jsonResponse(['success' => false, 'error' => 'No valid questions submitted.'], 400);
@@ -54,7 +55,7 @@ try {
 
     $placeholders = implode(',', array_fill(0, count($questionIds), '?'));
     $qStmt = $pdo->prepare("
-        SELECT id, question_type, question_text, code_snippet, code_language, media_type, media_url,
+        SELECT id, question_type, question_text, code_snippet, code_language, media_type, media_url, media_alt, math_latex,
                option_a, option_b, option_c, option_d, correct_option, correct_answer, explanation, difficulty
         FROM questions
         WHERE category_id = ? AND id IN ({$placeholders})
@@ -73,7 +74,11 @@ try {
     foreach ($rows as $row) {
         $qid = (int)$row['id'];
         $rawSelected = isset($answers[(string)$qid]) ? $answers[(string)$qid] : '';
-        $graded = gradeQuestionAnswer($row, $rawSelected);
+        $shuffle = ($seed !== null) ? qvBuildOptionShuffle($row, $seed) : null;
+        $map = ($shuffle && isset($shuffle['map'])) ? $shuffle['map'] : null;
+        $inverse = ($shuffle && isset($shuffle['inverse'])) ? $shuffle['inverse'] : null;
+        $rawOriginal = qvMapSelectedToOriginal($rawSelected, $map);
+        $graded = gradeQuestionAnswer($row, $rawOriginal);
         $isCorrect = $graded['is_correct'];
 
         if ($isCorrect) {
@@ -86,6 +91,15 @@ try {
             'is_correct'      => $isCorrect ? 1 : 0,
         ];
 
+        $reviewOptions = ($shuffle && isset($shuffle['options'])) ? $shuffle['options'] : [
+            'A' => (string)$row['option_a'],
+            'B' => (string)$row['option_b'],
+            'C' => (string)$row['option_c'],
+            'D' => (string)$row['option_d'],
+        ];
+        $reviewSelected = ($shuffle && isset($shuffle['inverse'])) ? qvMapOriginalToDisplay($graded['selected'], $inverse) : $graded['selected'];
+        $reviewCorrect = ($shuffle && isset($shuffle['inverse'])) ? qvMapOriginalToDisplay($graded['correct'], $inverse) : $graded['correct'];
+
         $review[] = [
             'question_id'     => $qid,
             'difficulty'      => (string)$row['difficulty'],
@@ -93,14 +107,13 @@ try {
             'question_text'   => (string)$row['question_text'],
             'code_snippet'    => !empty($row['code_snippet']) ? (string)$row['code_snippet'] : null,
             'code_language'   => !empty($row['code_language']) ? (string)$row['code_language'] : null,
-            'options'         => [
-                'A' => (string)$row['option_a'],
-                'B' => (string)$row['option_b'],
-                'C' => (string)$row['option_c'],
-                'D' => (string)$row['option_d'],
-            ],
-            'selected_option' => $graded['selected'],
-            'correct_option'  => $graded['correct'],
+            'media_type'      => !empty($row['media_type']) && $row['media_type'] !== 'none' ? (string)$row['media_type'] : 'none',
+            'media_url'       => !empty($row['media_url']) ? (string)$row['media_url'] : null,
+            'media_alt'       => !empty($row['media_alt']) ? (string)$row['media_alt'] : null,
+            'math_latex'      => !empty($row['math_latex']) ? (string)$row['math_latex'] : null,
+            'options'         => $reviewOptions,
+            'selected_option' => $reviewSelected,
+            'correct_option'  => $reviewCorrect,
             'is_correct'      => $isCorrect,
             'explanation'     => (string)$row['explanation'],
         ];
@@ -125,6 +138,20 @@ try {
     ]);
 
     $attemptId = (int)$pdo->lastInsertId();
+
+    $percentile = null;
+    $comparable = 0;
+    $rankStmt = $pdo->prepare('
+        SELECT COUNT(*) AS total, SUM(percentage <= :pct) AS at_or_below
+        FROM quiz_attempts
+        WHERE category_id = :cid
+    ');
+    $rankStmt->execute([':pct' => $percentage, ':cid' => (int)$category['id']]);
+    $rank = $rankStmt->fetch();
+    $comparable = (int)$rank['total'];
+    if ($comparable > 0) {
+        $percentile = round(((int)$rank['at_or_below'] / $comparable) * 100, 1);
+    }
 
     $insertAns = $pdo->prepare('
         INSERT INTO quiz_attempt_answers (attempt_id, question_id, selected_option, is_correct)
@@ -162,6 +189,8 @@ try {
             'total_questions'    => $total,
             'percentage'         => $percentage,
             'time_taken_seconds' => $timeTaken,
+            'percentile'         => $percentile,
+            'comparable_attempts'=> $comparable,
             'certificate_ready'  => ($percentage >= 80),
             'gamification'       => $gamification,
             'review'             => $review,

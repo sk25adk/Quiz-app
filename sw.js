@@ -1,4 +1,4 @@
-const CACHE = 'quizverse-v3';
+const CACHE = 'quizverse-v10';
 const ASSETS = [
   '/Quiz%20app/manifest.json',
   '/Quiz%20app/assets/css/style.css',

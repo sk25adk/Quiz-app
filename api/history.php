@@ -23,6 +23,10 @@ try {
     $statsStmt->execute([':uid' => $user['id']]);
     $stats = $statsStmt->fetch();
 
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $perPage = max(1, min(50, (int)($_GET['per_page'] ?? 10)));
+    $offset = ($page - 1) * $perPage;
+
     $listStmt = $pdo->prepare('
         SELECT
             a.id,
@@ -39,8 +43,8 @@ try {
         INNER JOIN categories c ON c.id = a.category_id
         WHERE a.user_id = :uid
         ORDER BY a.created_at DESC
-        LIMIT 20
-    ');
+        LIMIT ' . (int)$perPage . ' OFFSET ' . (int)$offset
+    );
     $listStmt->execute([':uid' => $user['id']]);
 
     $history = [];
@@ -68,6 +72,12 @@ try {
             'total_correct'   => (int)$stats['total_correct'],
         ],
         'history' => $history,
+        'pagination' => [
+            'page'       => $page,
+            'per_page'   => $perPage,
+            'total'      => (int)$stats['total_attempts'],
+            'total_pages' => max(1, (int)ceil((float)$stats['total_attempts'] / $perPage)),
+        ],
     ]);
 } catch (PDOException $e) {
     jsonResponse(['success' => false, 'error' => 'Could not load quiz history.'], 500);

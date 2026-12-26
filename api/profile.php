@@ -47,6 +47,73 @@ if ($method === 'GET') {
     jsonResponse(['success' => true, 'profile' => $profile, 'categories' => $categories, 'mastery' => $mastery, 'trend' => $trend, 'bookmarks' => $bookmarks]);
 }
 
+function exportTable($pdo, $table, $userId) {
+    static $exists = [];
+    if (!isset($exists[$table])) {
+        $chk = $pdo->prepare('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :t');
+        $chk->execute([':t' => $table]);
+        $exists[$table] = (int)$chk->fetchColumn() === 1;
+    }
+    if (!$exists[$table]) return [];
+    $stmt = $pdo->prepare('SELECT * FROM ' . $table . ' WHERE user_id = :uid');
+    $stmt->execute([':uid' => $userId]);
+    return $stmt->fetchAll();
+}
+
+function buildExportData($pdo, $userId) {
+    $u = $pdo->prepare('SELECT id, username, email, role, is_suspended, xp, level, current_streak, longest_streak, last_played_date, created_at, display_name, bio, avatar_url, favorite_category_id FROM users WHERE id = :id');
+    $u->execute([':id' => $userId]);
+    $profile = $u->fetch() ?: [];
+
+    $q = $pdo->prepare('SELECT att.id AS attempt_id, att.created_at, att.score, att.total_questions, att.percentage, att.time_taken_seconds, c.name AS category_name, qa.id AS answer_id, qa.question_id, q.question_text, q.question_type, q.difficulty, qa.selected_option, qa.is_correct, q.explanation FROM quiz_attempts att LEFT JOIN quiz_attempt_answers qa ON qa.attempt_id = att.id LEFT JOIN questions q ON q.id = qa.question_id LEFT JOIN categories c ON c.id = att.category_id WHERE att.user_id = :uid ORDER BY att.created_at, qa.id');
+    $q->execute([':uid' => $userId]);
+    $attempts = [];
+    foreach ($q->fetchAll() as $r) {
+        $aid = (int)$r['attempt_id'];
+        if (!isset($attempts[$aid])) {
+            $attempts[$aid] = [
+                'attempt_id' => $aid,
+                'created_at' => $r['created_at'],
+                'score' => (int)$r['score'],
+                'total_questions' => (int)$r['total_questions'],
+                'percentage' => (float)$r['percentage'],
+                'time_taken_seconds' => (int)$r['time_taken_seconds'],
+                'category_name' => $r['category_name'],
+                'answers' => [],
+            ];
+        }
+        if ($r['answer_id'] !== null) {
+            $attempts[$aid]['answers'][] = [
+                'answer_id' => (int)$r['answer_id'],
+                'question_id' => (int)$r['question_id'],
+                'question_text' => $r['question_text'],
+                'question_type' => $r['question_type'],
+                'difficulty' => $r['difficulty'],
+                'selected_option' => $r['selected_option'],
+                'is_correct' => (bool)$r['is_correct'],
+                'explanation' => $r['explanation'],
+            ];
+        }
+    }
+
+    $bq = $pdo->prepare('SELECT b.id, b.created_at, q.id AS question_id, q.question_text, q.question_type, q.difficulty, c.name AS category_name FROM question_bookmarks b JOIN questions q ON q.id = b.question_id JOIN categories c ON c.id = q.category_id WHERE b.user_id = :uid ORDER BY b.created_at DESC');
+    $bq->execute([':uid' => $userId]);
+    $bookmarks = $bq->fetchAll();
+
+    return [
+        'exported_at' => date('c'),
+        'profile' => $profile,
+        'quiz_attempts' => array_values($attempts),
+        'quiz_mode_scores' => exportTable($pdo, 'quiz_mode_scores', $userId),
+        'question_bookmarks' => $bookmarks,
+        'user_badges' => exportTable($pdo, 'user_badges', $userId),
+        'challenge_attempts' => exportTable($pdo, 'challenge_attempts', $userId),
+        'contest_participants' => exportTable($pdo, 'contest_participants', $userId),
+        'security_events' => exportTable($pdo, 'security_events', $userId),
+        'email_queue' => exportTable($pdo, 'email_queue', $userId),
+    ];
+}
+
 if ($method === 'POST') {
     $input = getJsonInput();
     $csrf = isset($input['csrf_token']) ? $input['csrf_token'] : null;
@@ -117,6 +184,47 @@ if ($method === 'POST') {
             $pdo->prepare('INSERT INTO question_bookmarks (user_id, question_id) VALUES (:u, :q)')->execute([':u' => $user['id'], ':q' => $qid]);
             jsonResponse(['success' => true, 'bookmarked' => true]);
         }
+    }
+
+    if ($action === 'export_data') {
+        jsonResponse(['success' => true, 'data' => buildExportData($pdo, $user['id'])]);
+    }
+
+    if ($action === 'delete_account') {
+        $pw = (string)($input['current_password'] ?? '');
+        $confirm = trim((string)($input['confirmation'] ?? ''));
+        if ($pw === '') {
+            jsonResponse(['success' => false, 'error' => 'Enter your current password.'], 400);
+        }
+        if ($confirm !== 'DELETE') {
+            jsonResponse(['success' => false, 'error' => 'Type DELETE to confirm account deletion.'], 400);
+        }
+        $s = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
+        $s->execute([':id' => $user['id']]);
+        $hash = $s->fetchColumn();
+        if (!$hash || !password_verify($pw, $hash)) {
+            jsonResponse(['success' => false, 'error' => 'Current password is incorrect.'], 400);
+        }
+        $pdo->beginTransaction();
+        try {
+            $del = $pdo->prepare('DELETE FROM users WHERE id = :id');
+            $del->execute([':id' => $user['id']]);
+            if ($del->rowCount() === 0) {
+                $pdo->rollBack();
+                jsonResponse(['success' => false, 'error' => 'Account not found.'], 404);
+            }
+            $pdo->commit();
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            jsonResponse(['success' => false, 'error' => 'Could not delete account.'], 500);
+        }
+        $_SESSION = [];
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
+        }
+        session_destroy();
+        jsonResponse(['success' => true, 'message' => 'Account deleted.']);
     }
 
     jsonResponse(['success' => false, 'error' => 'Unknown action'], 400);

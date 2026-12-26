@@ -12,6 +12,9 @@
     var inpAnnType = document.getElementById('announcementType');
     var inpAnnText = document.getElementById('announcementText');
     var bannerPreview = document.getElementById('bannerPreview');
+    var maintStatus = document.getElementById('maintenanceStatus');
+    var maintBtn = document.getElementById('toggleMaintenanceBtn');
+    var maintOn = false;
 
     function showAlert(msg, type) {
         if (window.showToast) { window.showToast(msg, type); return; }
@@ -43,6 +46,8 @@
                 inpAnnType.value = s.announcement_type || 'info';
                 inpAnnText.value = s.announcement_text || '';
                 updatePreview();
+                maintOn = !!(s.maintenance_mode);
+                renderMaintenance();
             })
             .catch(function (err) {
                 showAlert(err.message, 'error');
@@ -83,6 +88,31 @@
     inpAnnEnabled.addEventListener('change', updatePreview);
     inpAnnType.addEventListener('change', updatePreview);
     inpAnnText.addEventListener('input', updatePreview);
+
+    function renderMaintenance() {
+        if (!maintStatus) return;
+        maintStatus.textContent = maintOn
+            ? 'Maintenance mode is ON. Players see the maintenance page; admins keep access.'
+            : 'Maintenance mode is OFF. The site is publicly available.';
+        if (maintBtn) {
+            maintBtn.textContent = maintOn ? 'Disable Maintenance Mode' : 'Enable Maintenance Mode';
+            maintBtn.className = maintOn ? 'btn btn-secondary' : 'btn btn-danger';
+        }
+    }
+
+    if (maintBtn) {
+        maintBtn.addEventListener('click', function () {
+            maintBtn.disabled = true;
+            QuizAPI.post('../api/admin/maintenance.php', { value: maintOn ? 0 : 1 })
+                .then(function (res) {
+                    maintOn = !!(res && res.maintenance);
+                    renderMaintenance();
+                    showAlert(maintOn ? 'Maintenance mode enabled. Players will be redirected.' : 'Maintenance mode disabled.', 'success');
+                })
+                .catch(function (err) { showAlert(err.message, 'error'); })
+                .finally(function () { maintBtn.disabled = false; });
+        });
+    }
 
     loadSettings();
 })();

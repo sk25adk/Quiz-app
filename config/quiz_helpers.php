@@ -1,7 +1,7 @@
 <?php
 /**
  * Shared helpers for formatting & grading rich question types:
- * mcq, multi, true_false, short_answer + code snippets + image/video media.
+ * mcq, multi, true_false, short_answer + code snippets + image/video/audio media + math (LaTeX).
  */
 
 function normalizeMultiAnswer($raw) {
@@ -22,13 +22,89 @@ function normalizeMultiAnswer($raw) {
     return implode(',', $valid);
 }
 
+function qvSeededShuffle(array $items, $seed) {
+    $items = array_values($items);
+    $n = count($items);
+    for ($i = $n - 1; $i > 0; $i--) {
+        $x = ($seed * 1103515245 + $i * 12345) & 0x7fffffff;
+        $j = (int)(($x / 0x7fffffff) * ($i + 1));
+        $tmp = $items[$i];
+        $items[$i] = $items[$j];
+        $items[$j] = $tmp;
+    }
+    return $items;
+}
+
+function qvOptionOrder($seed, $questionId) {
+    $letters = ['A', 'B', 'C', 'D'];
+    $perSeed = crc32($seed . ':' . $questionId) & 0x7fffffff;
+    return qvSeededShuffle($letters, $perSeed);
+}
+
+function qvBuildOptionShuffle($row, $seed) {
+    $qType = isset($row['question_type']) ? (string)$row['question_type'] : 'mcq';
+    if (!in_array($qType, ['mcq', 'multi'], true)) return null;
+    $order = qvOptionOrder($seed, (int)$row['id']);
+    $orig = [
+        'A' => (string)$row['option_a'],
+        'B' => (string)$row['option_b'],
+        'C' => (string)$row['option_c'],
+        'D' => (string)$row['option_d'],
+    ];
+    $options = [];
+    $map = [];
+    $inverse = [];
+    foreach ($order as $i => $origLetter) {
+        $display = chr(65 + $i);
+        $options[$display] = $orig[$origLetter];
+        $map[$display] = $origLetter;
+        $inverse[$origLetter] = $display;
+    }
+    return ['options' => $options, 'map' => $map, 'inverse' => $inverse];
+}
+
+function qvMapSelectedToOriginal($selected, $map) {
+    if ($map === null) return $selected;
+    $parts = explode(',', (string)$selected);
+    $out = [];
+    foreach ($parts as $p) {
+        $p = strtoupper(trim($p));
+        if ($p === '') continue;
+        $out[] = isset($map[$p]) ? $map[$p] : $p;
+    }
+    sort($out);
+    return implode(',', $out);
+}
+
+function qvMapOriginalToDisplay($original, $inverse) {
+    if ($inverse === null) return $original;
+    $parts = explode(',', (string)$original);
+    $out = [];
+    foreach ($parts as $p) {
+        $p = strtoupper(trim($p));
+        if ($p === '') continue;
+        $out[] = isset($inverse[$p]) ? $inverse[$p] : $p;
+    }
+    sort($out);
+    return implode(',', $out);
+}
+
 /**
  * Normalize a question DB row for API responses (NEVER exposes correct answers).
  */
-function serializePublicQuestion($row) {
+function serializePublicQuestion($row, $seed = null) {
+    $shuffle = ($seed !== null) ? qvBuildOptionShuffle($row, $seed) : null;
+    $options = ($shuffle && isset($shuffle['options'])) ? $shuffle['options'] : [
+        'A' => (string)$row['option_a'],
+        'B' => (string)$row['option_b'],
+        'C' => (string)$row['option_c'],
+        'D' => (string)$row['option_d'],
+    ];
     $qType = !empty($row['question_type']) ? (string)$row['question_type'] : 'mcq';
     $mediaType = !empty($row['media_type']) ? (string)$row['media_type'] : 'none';
     $mediaUrl = !empty($row['media_url']) ? (string)$row['media_url'] : '';
+    $mediaAlt = !empty($row['media_alt']) ? (string)$row['media_alt'] : '';
+    $mathLatex = !empty($row['math_latex']) ? (string)$row['math_latex'] : null;
 
     $payload = [
         'id'            => (int)$row['id'],
@@ -37,14 +113,11 @@ function serializePublicQuestion($row) {
         'question_text' => (string)$row['question_text'],
         'code_snippet'  => !empty($row['code_snippet']) ? (string)$row['code_snippet'] : null,
         'code_language' => !empty($row['code_language']) ? (string)$row['code_language'] : null,
-        'media_type'    => ($mediaUrl !== '' && in_array($mediaType, ['image', 'video'], true)) ? $mediaType : 'none',
-        'media_url'     => ($mediaUrl !== '' && in_array($mediaType, ['image', 'video'], true)) ? $mediaUrl : null,
-        'options'       => [
-            'A' => (string)$row['option_a'],
-            'B' => (string)$row['option_b'],
-            'C' => (string)$row['option_c'],
-            'D' => (string)$row['option_d'],
-        ],
+        'media_type'    => ($mediaUrl !== '' && in_array($mediaType, ['image', 'video', 'audio'], true)) ? $mediaType : 'none',
+        'media_url'     => ($mediaUrl !== '' && in_array($mediaType, ['image', 'video', 'audio'], true)) ? $mediaUrl : null,
+        'media_alt'     => ($mediaUrl !== '' && in_array($mediaType, ['image', 'video', 'audio'], true) && $mediaAlt !== '') ? $mediaAlt : null,
+        'math_latex'    => $mathLatex,
+        'options'       => $options,
     ];
 
     if (isset($row['category_name'])) {

@@ -18,7 +18,7 @@ $titles = [
 
 $pageTitle = $titles[$mode] . ' — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/modes.js?v=6'];
+$pageScripts = ['assets/js/modes.js?v=9'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -187,8 +187,10 @@ require_once __DIR__ . '/includes/header.php';
                     <span id="modeResultTime">Time: 00:00</span>
                 </div>
                 <div class="result-actions">
-                    <button type="button" class="btn btn-primary" id="modeReplayBtn">Play Again</button>
-                    <a href="dashboard.php" class="btn btn-secondary">Dashboard</a>
+                    <button type="button" class="btn btn-primary" id="modeReplayBtn" data-i18n="modes.play_again">Play Again</button>
+                    <button type="button" class="btn btn-ghost" id="modePrintResultsBtn" data-i18n="modes.print_pdf">Print / Save PDF</button>
+                    <button type="button" class="btn btn-ghost" id="modeEmailResultsBtn" data-i18n="modes.email_results">Email Results</button>
+                    <a href="dashboard.php" class="btn btn-secondary" data-i18n="modes.dashboard">Dashboard</a>
                 </div>
             </div>
 

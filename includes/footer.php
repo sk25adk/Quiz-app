@@ -76,13 +76,31 @@
             }
         })();
     </script>
+    <div id="shortcutsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+      <div class="modal-card">
+        <div class="modal-header"><h3 id="shortcutsTitle">Keyboard Shortcuts</h3></div>
+        <div style="padding:1rem 1.25rem;">
+          <ul style="margin:0;padding-left:1.2rem;line-height:1.8;">
+            <li><kbd>1</kbd>–<kbd>4</kbd> — select answer</li>
+            <li><kbd>Enter</kbd> — next / submit</li>
+            <li><kbd>?</kbd> — toggle this help</li>
+            <li><kbd>Esc</kbd> — close dialogs / leave</li>
+          </ul>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-primary" data-shortcuts-close>Got it</button>
+        </div>
+      </div>
+    </div>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/api.js"></script>
-    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/i18n.js"></script>
-    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/rich-question.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/i18n.js?v=2"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/rich-question.js?v=7"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/forms.js"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/recent.js"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/bookmarks.js"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/sound.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/confetti.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/shortcuts.js"></script>
     <?php if (isset($pageScripts) && is_array($pageScripts)): ?>
         <?php foreach ($pageScripts as $src): ?>
             <script src="<?= e($src) ?>"></script>

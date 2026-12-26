@@ -27,8 +27,8 @@ function parseCategoryIds($raw) {
     return array_values(array_unique($ids));
 }
 
-function formatQuestionRow($row) {
-    return serializePublicQuestion($row);
+function formatQuestionRow($row, $seed = null) {
+    return serializePublicQuestion($row, $seed);
 }
 
 function fetchModeLeaderboard($pdo, $target, $today) {
@@ -119,7 +119,7 @@ try {
                 SELECT
                     q.id, c.name AS category_name, c.accent_color,
                     q.difficulty, q.question_type, q.question_text,
-                    q.code_snippet, q.code_language, q.media_type, q.media_url,
+                    q.code_snippet, q.code_language, q.media_type, q.media_url, q.math_latex, q.media_alt,
                     q.option_a, q.option_b, q.option_c, q.option_d
                 FROM questions q
                 INNER JOIN categories c ON c.id = q.category_id
@@ -128,7 +128,9 @@ try {
                 LIMIT 10
             ";
             $rows = $pdo->query($sql)->fetchAll();
-            $questions = array_map('formatQuestionRow', $rows);
+            $questions = array_map(function ($row) use ($seed) {
+                return formatQuestionRow($row, $seed);
+            }, $rows);
 
             $playedToday = false;
             try {
@@ -147,6 +149,7 @@ try {
                 'played_today' => $playedToday,
                 'questions'    => $questions,
                 'leaderboard'  => fetchModeLeaderboard($pdo, 'daily', $today),
+                'seed'        => $seed,
             ]);
         }
 
@@ -191,16 +194,17 @@ try {
             $timer = isset($_GET['timer']) ? max(0, min(3600, (int)$_GET['timer'])) : (int)getAppSetting('default_time_limit_seconds', 300);
         }
 
+        $seed = random_int(1, 1000000);
         $sql = "
             SELECT
                 q.id, c.name AS category_name, c.accent_color,
                 q.difficulty, q.question_type, q.question_text,
-                q.code_snippet, q.code_language, q.media_type, q.media_url,
+                q.code_snippet, q.code_language, q.media_type, q.media_url, q.math_latex, q.media_alt,
                 q.option_a, q.option_b, q.option_c, q.option_d
             FROM questions q
             INNER JOIN categories c ON c.id = q.category_id
             WHERE {$whereSql}
-            ORDER BY RAND()
+            ORDER BY RAND({$seed})
             LIMIT {$limit}
         ";
 
@@ -217,7 +221,10 @@ try {
             'mode'      => $mode,
             'timer'     => $timer,
             'lives'     => $lives,
-            'questions' => array_map('formatQuestionRow', $rows),
+            'questions' => array_map(function ($row) use ($seed) {
+                return formatQuestionRow($row, $seed);
+            }, $rows),
+            'seed' => $seed,
         ]);
     }
 
@@ -237,22 +244,26 @@ try {
     if ($action === 'check') {
         $qid = isset($input['question_id']) ? (int)$input['question_id'] : 0;
         $selected = isset($input['selected_option']) ? $input['selected_option'] : '';
+        $seed = isset($input['seed']) ? (int)$input['seed'] : null;
         if ($qid <= 0) {
             jsonResponse(['success' => false, 'error' => 'Invalid answer payload.'], 400);
         }
 
-        $stmt = $pdo->prepare('SELECT question_type, correct_option, correct_answer, explanation FROM questions WHERE id = :id LIMIT 1');
+        $stmt = $pdo->prepare('SELECT question_type, option_a, option_b, option_c, option_d, correct_option, correct_answer, explanation FROM questions WHERE id = :id LIMIT 1');
         $stmt->execute([':id' => $qid]);
         $row = $stmt->fetch();
         if (!$row) {
             jsonResponse(['success' => false, 'error' => 'Question not found.'], 404);
         }
 
-        $graded = gradeQuestionAnswer($row, $selected);
+        $shuffle = ($seed !== null) ? qvBuildOptionShuffle($row, $seed) : null;
+        $map = ($shuffle && isset($shuffle['map'])) ? $shuffle['map'] : null;
+        $inverse = ($shuffle && isset($shuffle['inverse'])) ? $shuffle['inverse'] : null;
+        $graded = gradeQuestionAnswer($row, qvMapSelectedToOriginal($selected, $map));
         jsonResponse([
             'success'        => true,
             'is_correct'     => $graded['is_correct'],
-            'correct_option' => $graded['correct'],
+            'correct_option' => ($shuffle && isset($shuffle['inverse'])) ? qvMapOriginalToDisplay($graded['correct'], $inverse) : $graded['correct'],
             'explanation'    => (string)$row['explanation'],
         ]);
     }
@@ -288,7 +299,7 @@ try {
             $placeholders = implode(',', array_fill(0, count($qIds), '?'));
             $stmt = $pdo->prepare("
                 SELECT q.id, q.difficulty, q.question_type, q.question_text,
-                       q.code_snippet, q.code_language, q.media_type, q.media_url,
+                       q.code_snippet, q.code_language, q.media_type, q.media_url, q.math_latex, q.media_alt,
                        q.option_a, q.option_b, q.option_c, q.option_d,
                        q.correct_option, q.correct_answer, q.explanation, c.name AS category_name
                 FROM questions q
@@ -298,14 +309,27 @@ try {
             $stmt->execute($qIds);
             $rows = $stmt->fetchAll();
 
+            $seed = isset($input['seed']) ? (int)$input['seed'] : null;
             $review = [];
             foreach ($rows as $row) {
                 $idStr = (string)$row['id'];
                 $rawSel = isset($answers[$idStr]) ? $answers[$idStr] : '';
-                $graded = gradeQuestionAnswer($row, $rawSel);
+                $shuffle = ($seed !== null) ? qvBuildOptionShuffle($row, $seed) : null;
+                $map = ($shuffle && isset($shuffle['map'])) ? $shuffle['map'] : null;
+                $inverse = ($shuffle && isset($shuffle['inverse'])) ? $shuffle['inverse'] : null;
+                $graded = gradeQuestionAnswer($row, qvMapSelectedToOriginal($rawSel, $map));
                 $ok = $graded['is_correct'];
                 if ($ok) $score++;
                 $totalAnswered++;
+
+                $reviewOptions = ($shuffle && isset($shuffle['options'])) ? $shuffle['options'] : [
+                    'A' => (string)$row['option_a'],
+                    'B' => (string)$row['option_b'],
+                    'C' => (string)$row['option_c'],
+                    'D' => (string)$row['option_d'],
+                ];
+                $reviewSelected = ($shuffle && isset($shuffle['inverse'])) ? qvMapOriginalToDisplay($graded['selected'], $inverse) : $graded['selected'];
+                $reviewCorrect = ($shuffle && isset($shuffle['inverse'])) ? qvMapOriginalToDisplay($graded['correct'], $inverse) : $graded['correct'];
 
                 $review[] = [
                     'question_id'     => (int)$row['id'],
@@ -313,14 +337,15 @@ try {
                     'difficulty'      => (string)$row['difficulty'],
                     'question_type'   => (string)$row['question_type'],
                     'question_text'   => (string)$row['question_text'],
-                    'options'         => [
-                        'A' => (string)$row['option_a'],
-                        'B' => (string)$row['option_b'],
-                        'C' => (string)$row['option_c'],
-                        'D' => (string)$row['option_d'],
-                    ],
-                    'selected_option' => $graded['selected'],
-                    'correct_option'  => $graded['correct'],
+                    'code_snippet'    => !empty($row['code_snippet']) ? (string)$row['code_snippet'] : null,
+                    'code_language'   => !empty($row['code_language']) ? (string)$row['code_language'] : null,
+                    'media_type'      => !empty($row['media_type']) && $row['media_type'] !== 'none' ? (string)$row['media_type'] : 'none',
+                    'media_url'       => !empty($row['media_url']) ? (string)$row['media_url'] : null,
+                    'media_alt'       => !empty($row['media_alt']) ? (string)$row['media_alt'] : null,
+                    'math_latex'      => !empty($row['math_latex']) ? (string)$row['math_latex'] : null,
+                    'options'         => $reviewOptions,
+                    'selected_option' => $reviewSelected,
+                    'correct_option'  => $reviewCorrect,
                     'is_correct'      => $ok,
                     'explanation'     => (string)$row['explanation'],
                 ];
@@ -355,6 +380,28 @@ try {
 
         $percentage = $totalAnswered > 0 ? round(($score / $totalAnswered) * 100, 1) : 0;
 
+        $percentile = null;
+        $comparable = 0;
+        try {
+            $rankStmt = $pdo->prepare('
+                SELECT COUNT(*) AS total, SUM(percentage <= :pct) AS at_or_below
+                FROM (
+                    SELECT CASE WHEN total_answered > 0 THEN score * 100.0 / total_answered ELSE 0 END AS percentage
+                    FROM quiz_mode_scores
+                    WHERE mode = :mode
+                ) AS mode_scores
+            ');
+            $rankStmt->execute([':pct' => $percentage, ':mode' => $mode]);
+            $rank = $rankStmt->fetch();
+            $comparable = (int)$rank['total'];
+            if ($comparable > 0) {
+                $percentile = round(((int)$rank['at_or_below'] / $comparable) * 100, 1);
+            }
+        } catch (PDOException $e) {
+            $percentile = null;
+            $comparable = 0;
+        }
+
         $payload = [
             'success' => true,
             'result'  => [
@@ -364,6 +411,8 @@ try {
                 'percentage'         => $percentage,
                 'time_taken_seconds' => $timeTaken,
                 'lives_allowed'      => $livesAllowed,
+                'percentile'         => $percentile,
+                'comparable_attempts'=> $comparable,
                 'review'             => $review,
             ],
         ];

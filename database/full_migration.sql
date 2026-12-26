@@ -71,6 +71,15 @@ ALTER TABLE questions
     ADD COLUMN IF NOT EXISTS media_url VARCHAR(500) DEFAULT NULL AFTER media_type;
 
 ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS media_alt VARCHAR(255) DEFAULT NULL AFTER media_url;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS math_latex TEXT DEFAULT NULL AFTER media_alt;
+
+ALTER TABLE questions
+    MODIFY COLUMN media_type ENUM('none','image','video','audio') NOT NULL DEFAULT 'none' AFTER code_language;
+
+ALTER TABLE questions
     ADD COLUMN IF NOT EXISTS correct_answer VARCHAR(255) DEFAULT NULL AFTER correct_option;
 
 ALTER TABLE questions

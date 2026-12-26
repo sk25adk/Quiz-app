@@ -5,7 +5,7 @@ requireAdminPage('../login.php', '../dashboard.php');
 $basePath = '../';
 $pageTitle = 'Question Bank — QuizVerse Admin';
 $activePage = 'admin';
-$pageScripts = ['../assets/js/admin-confirm.js', '../assets/js/admin-questions.js'];
+$pageScripts = ['../assets/js/admin-confirm.js', '../assets/js/admin-questions.js?v=8'];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -55,10 +55,21 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
+        <div class="bulk-bar">
+            <label for="bulkAction">Bulk actions</label>
+            <select id="bulkAction" class="select-control">
+                <option value="delete">Delete selected</option>
+                <option value="duplicate">Duplicate selected</option>
+            </select>
+            <button type="button" class="btn btn-danger btn-sm" id="bulkBtn">Apply</button>
+            <span class="table-sub" id="bulkSelected">0 selected</span>
+        </div>
+
         <div class="table-card">
             <table class="data-table">
                 <thead>
                     <tr>
+                        <th><input type="checkbox" id="pickAll" aria-label="Select all questions on this page"></th>
                         <th>Question</th>
                         <th>Category</th>
                         <th>Difficulty</th>
@@ -67,7 +78,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </tr>
                 </thead>
                 <tbody id="adminQuestionsBody">
-                    <tr><td colspan="5" class="table-empty">Loading questions…</td></tr>
+                    <tr><td colspan="6" class="table-empty">Loading questions…</td></tr>
                 </tbody>
             </table>
         </div>
@@ -131,8 +142,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <label for="qMediaType">Media Attachment <span class="table-sub">(optional)</span></label>
                     <select id="qMediaType" class="select-control">
                         <option value="none">None</option>
-                        <option value="image">Image URL</option>
+                        <option value="image">Image URL (PNG/JPG/GIF/WebP)</option>
                         <option value="video">Video URL (MP4/WebM)</option>
+                        <option value="audio">Audio URL (MP3/WAV/OGG)</option>
                     </select>
                 </div>
             </div>
@@ -142,9 +154,20 @@ require_once __DIR__ . '/../includes/header.php';
                 <textarea id="qCodeSnippet" class="textarea-control mono-area" rows="3" placeholder="Paste code snippet here…"></textarea>
             </div>
 
+            <div class="form-group">
+                <label for="qMathLatex">Math (LaTeX) <span class="table-sub">(optional, e.g. fractions or x^2 + y^2)</span></label>
+                <textarea id="qMathLatex" class="textarea-control mono-area" rows="2" placeholder="Paste LaTeX math…"></textarea>
+            </div>
+
             <div class="form-group hidden" id="qMediaUrlGroup">
-                <label for="qMediaUrl">Image / Video URL</label>
-                <input type="text" id="qMediaUrl" placeholder="https://example.com/diagram.png or assets/media/demo.mp4" maxlength="500">
+                <label for="qMediaUrl">Image / Video / Audio URL</label>
+                <input type="text" id="qMediaUrl" placeholder="https://example.com/diagram.png or assets/media/demo.mp3" maxlength="500">
+                <span class="table-sub">Use a direct file URL with a supported extension.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="qMediaAlt">Media alt text / fallback <span class="table-sub">(optional)</span></label>
+                <input type="text" id="qMediaAlt" maxlength="255" placeholder="Describes the image, audio, video, or math">
             </div>
 
             <div id="qOptionsBlock" class="form-row-2">

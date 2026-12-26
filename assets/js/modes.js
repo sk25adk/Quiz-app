@@ -3,6 +3,7 @@
     if (!app) return;
 
     var mode = app.getAttribute('data-mode') || 'practice';
+    var lastResult = null;
 
     var MODE_INFO = {
         practice: {
@@ -499,6 +500,7 @@
             action: 'check',
             question_id: q.id,
             selected_option: letter,
+            seed: state.seed,
         })
             .then(function (res) {
                 state.checked[key] = res;
@@ -549,6 +551,7 @@
         var payload = {
             action: 'finish',
             mode: mode,
+            seed: state.seed,
             time_taken_seconds: state.elapsed,
             meta_label: state.metaLabel,
             lives_allowed: state.livesAllowed,
@@ -569,6 +572,7 @@
             .then(async function (res) {
                 var bm = (window.Bookmarks && Bookmarks.getMap) ? await Bookmarks.getMap() : {};
                 renderResults(res.result, res.leaderboard, bm);
+                if (res.result.percentage >= 80 && window.QuizConfetti) QuizConfetti.trigger();
                 if (window.Recent) {
                     var titles = { practice: 'Practice', survival: 'Survival', daily: 'Daily Challenge', custom: 'Custom Quiz', blitz: 'Timed Blitz' };
                     Recent.add({
@@ -591,6 +595,7 @@
 
     function renderResults(result, leaderboard, bookmarkedMap) {
         bookmarkedMap = bookmarkedMap || {};
+        lastResult = result;
         var ring = document.getElementById('modeScoreRing');
         var big = document.getElementById('modeResultBig');
         var headline = document.getElementById('modeResultHeadline');
@@ -609,6 +614,10 @@
             big.textContent = pct + '%';
             headline.textContent = pct >= 80 ? 'Awesome job!' : (pct >= 50 ? 'Solid run!' : 'Keep practicing!');
             summary.textContent = 'You got ' + result.score + ' out of ' + result.total_answered + ' correct.';
+        }
+
+        if (typeof result.percentile === 'number' && result.comparable_attempts > 0) {
+            summary.textContent += ' · Better than ' + Math.round(result.percentile) + '% of ' + (info.pill || 'mode') + ' runs';
         }
 
         document.getElementById('modeResultMetaLabel').textContent = state.metaLabel || info.pill;
@@ -631,6 +640,7 @@
                 var cls = item.is_correct ? 'correct' : 'wrong';
                 var userAns = QuizRich.formatAnswerDisplay(item, item.selected_option);
                 var correctAns = QuizRich.formatAnswerDisplay(item, item.correct_option);
+                var mediaHtml = QuizRich.renderMediaHtml(item);
                 return (
                     '<article class="review-item ' + cls + '">' +
                         '<div class="review-top">' +
@@ -638,6 +648,7 @@
                             '<span class="review-status">' + (item.is_correct ? 'Correct' : 'Incorrect') + '</span>' +
                         '</div>' +
                         '<p class="review-q">' + QuizAPI.escapeHtml(item.question_text) + '</p>' +
+                        (mediaHtml ? mediaHtml : '') +
                         '<div class="review-answers">' +
                             '<div>Your answer: <strong class="' + (item.is_correct ? 'good' : 'bad') + '">' + QuizAPI.escapeHtml(userAns) + '</strong></div>' +
                             (item.is_correct ? '' : '<div>Correct: <strong class="good">' + QuizAPI.escapeHtml(correctAns) + '</strong></div>') +
@@ -693,6 +704,7 @@
         QuizAPI.get('api/modes.php?' + params.toString())
             .then(function (res) {
                 state.questions = res.questions || [];
+                state.seed = res.seed || null;
                 state.answers = {};
                 state.checked = {};
                 state.currentIndex = 0;
@@ -734,6 +746,26 @@
         elSetupLbWrap.classList.toggle('hidden', !info.lbTitle);
     });
     replayBtn.addEventListener('click', startMode);
+
+    var modePrintResultsBtn = document.getElementById('modePrintResultsBtn');
+    if (modePrintResultsBtn) modePrintResultsBtn.addEventListener('click', function () { window.print(); });
+    var modeEmailResultsBtn = document.getElementById('modeEmailResultsBtn');
+    if (modeEmailResultsBtn) modeEmailResultsBtn.addEventListener('click', function () {
+        if (!lastResult) return;
+        modeEmailResultsBtn.disabled = true;
+        var original = modeEmailResultsBtn.textContent;
+        modeEmailResultsBtn.textContent = 'Sending…';
+        QuizAPI.post('api/results_email.php', { result: lastResult, source: 'modes' })
+            .then(function (res) {
+                window.showToast(res.message || 'Results emailed.', 'success');
+                modeEmailResultsBtn.textContent = original;
+            })
+            .catch(function (err) {
+                window.showToast(err.message, 'error');
+                modeEmailResultsBtn.textContent = original;
+            })
+            .finally(function () { modeEmailResultsBtn.disabled = false; });
+    });
 
     document.addEventListener('keydown', function (e) {
         if (elPlay.classList.contains('hidden') || state.finished) return;

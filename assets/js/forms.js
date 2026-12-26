@@ -39,4 +39,9 @@
     }
 
     window.Forms = { setError, clearError, validate, bindClear };
+
+    document.querySelectorAll('input[type="number"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'numeric'); });
+    document.querySelectorAll('input[type="email"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'email'); });
+    document.querySelectorAll('input[type="url"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'url'); });
+    document.querySelectorAll('input[type="tel"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'tel'); });
 })();

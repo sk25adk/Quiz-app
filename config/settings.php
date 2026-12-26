@@ -11,9 +11,10 @@ function getDefaultAppSettings() {
         'default_time_limit_seconds' => 300,
         'registration_open'          => true,
         'leaderboard_visible'        => true,
-        'announcement_enabled'       => false,
-        'announcement_text'          => '',
-        'announcement_type'          => 'info',
+'announcement_enabled'       => false,
+        'announcement_text'        => '',
+        'announcement_type'        => 'info',
+        'maintenance_mode'         => false,
     ];
 }
 
@@ -55,6 +56,9 @@ function getAppSettings() {
                     break;
                 case 'announcement_type':
                     $settings[$key] = in_array($val, ['info', 'success', 'warning'], true) ? $val : 'info';
+                    break;
+                case 'maintenance_mode':
+                    $settings[$key] = ($val === '1' || strtolower($val) === 'true');
                     break;
                 case 'announcement_text':
                     $settings[$key] = $val;

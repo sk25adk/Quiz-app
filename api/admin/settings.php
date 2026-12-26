@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../config/settings.php';
+require_once __DIR__ . '/../../config/audit.php';
 
 requireAdminApi();
 
@@ -66,6 +67,15 @@ try {
         $stmt->execute([':k' => $k, ':v' => $v]);
     }
     $pdo->commit();
+
+    auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'settings.update', 'settings', null, 'App settings', 'success', 200,
+        json_encode([
+            'default_question_count'     => $questionCount,
+            'default_time_limit_seconds' => $timeLimit,
+            'registration_open'          => $regOpen === '1',
+            'leaderboard_visible'        => $lbVisible === '1',
+            'announcement_enabled'       => $annEnabled === '1',
+        ]));
 
     jsonResponse([
         'success'  => true,

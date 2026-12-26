@@ -59,6 +59,12 @@
     };
     var lastResult = null;
 
+    var urlParams = new URLSearchParams(window.location.search);
+    var missedMode = urlParams.get('missed') === '1';
+    var fixedIds = urlParams.get('ids')
+        ? urlParams.get('ids').split(',').map(function (v) { return parseInt(v, 10); }).filter(function (v) { return v > 0; })
+        : null;
+
     function showSection(section) {
         [elLoading, elError, elPlay, elResults].forEach(function (el) {
             el.classList.add('hidden');
@@ -331,12 +337,14 @@
             category: categorySlug,
             answers: payloadAnswers,
             time_taken_seconds: state.elapsed,
+            seed: state.seed,
         })
             .then(function (res) {
                 var mapPromise = (window.Bookmarks && Bookmarks.getMap) ? Bookmarks.getMap() : Promise.resolve({});
                 return mapPromise.then(function (bm) {
-                    renderResults(res.result, bm);
-                    if (window.Recent) {
+renderResults(res.result, bm);
+                if (res.result.percentage >= 80 && window.QuizConfetti) QuizConfetti.trigger();
+                if (window.Recent) {
                         Recent.add({
                             type: 'quiz',
                             title: res.result.category || 'Quiz',
@@ -353,7 +361,7 @@
             .catch(function (err) {
                 state.submitted = false;
                 submitBtn.disabled = false;
-                submitBtn.textContent = 'Submit Quiz';
+submitBtn.textContent = QuizI18n.t('quiz.submit');
                 showError(err.message);
             });
     }
@@ -378,6 +386,31 @@
             'You scored ' + result.score + ' out of ' + result.total_questions + ' questions correctly.';
         document.getElementById('resultCategory').textContent = result.category;
         document.getElementById('resultTime').textContent = 'Time: ' + QuizAPI.formatTime(result.time_taken_seconds);
+
+        var pctEl = document.getElementById('sumPercentile');
+        if (pctEl) {
+            if (typeof result.percentile === 'number' && result.comparable_attempts > 0) {
+                pctEl.textContent = Math.round(result.percentile) + '%';
+            } else {
+                pctEl.textContent = '—';
+            }
+        }
+
+        var pmBtn = document.getElementById('practiceMissedBtn');
+        if (pmBtn) {
+            var missed = (result.review || []).filter(function (it) { return !it.is_correct; });
+            if (missed.length) {
+                pmBtn.classList.remove('hidden');
+                pmBtn.textContent = 'Practice missed (' + missed.length + ')';
+                pmBtn.onclick = function () {
+                    window.location.href = 'quiz.php?category=' + encodeURIComponent(categorySlug) +
+                        '&missed=1&ids=' + missed.map(function (it) { return it.question_id; }).join(',');
+                };
+            } else {
+                pmBtn.classList.add('hidden');
+                pmBtn.onclick = null;
+            }
+        }
 
         // Summary cards
         var total = result.total_questions || 0;
@@ -412,7 +445,7 @@
                         '<span class="review-status">' + statusLabel + '</span>' +
                     '</div>' +
                     '<p class="review-q">' + QuizAPI.escapeHtml(item.question_text) + '</p>' +
-                    (item.code_snippet ? QuizRich.renderMediaHtml({ code_snippet: item.code_snippet, code_language: item.code_language }) : '') +
+                    QuizRich.renderMediaHtml(item) +
                     '<div class="review-answers">' +
                         '<div>Your answer: <strong class="' + (item.is_correct ? 'good' : 'bad') + '">' + QuizAPI.escapeHtml(userAnswer) + '</strong></div>' +
                         (item.is_correct ? '' : '<div>Correct answer: <strong class="good">' + QuizAPI.escapeHtml(correctAnswer) + '</strong></div>') +
@@ -586,6 +619,44 @@
         });
     }
 
+    var printResultsBtn = document.getElementById('printResultsBtn');
+    if (printResultsBtn) printResultsBtn.addEventListener('click', function () { window.print(); });
+    var emailResultsBtn = document.getElementById('emailResultsBtn');
+    if (emailResultsBtn) emailResultsBtn.addEventListener('click', function () {
+        if (!lastResult) return;
+        emailResultsBtn.disabled = true;
+        var original = emailResultsBtn.textContent;
+        emailResultsBtn.textContent = 'Sending…';
+        QuizAPI.post('api/results_email.php', { result: lastResult, source: 'quiz' })
+            .then(function (res) {
+                showToast(res.message || 'Results emailed.', 'success');
+                emailResultsBtn.textContent = original;
+            })
+            .catch(function (err) {
+                showToast(err.message, 'error');
+                emailResultsBtn.textContent = original;
+            })
+            .finally(function () { emailResultsBtn.disabled = false; });
+    });
+
+    function applyQuizResponse(res) {
+        state.category = res.category;
+        state.questions = res.questions || [];
+        state.seed = res.seed || null;
+        state.timeLimit = state.category.time_limit_seconds || 300;
+        state.remaining = state.timeLimit;
+
+        if (!state.questions.length) {
+            showError('No questions are available for this category yet.');
+            return;
+        }
+
+        elCategoryBadge.textContent = state.category.name;
+        showSection(elPlay);
+        renderQuestion();
+        startTimer();
+    }
+
     function loadQuiz() {
         clearInterval(state.timerId);
         state.answers = {};
@@ -599,26 +670,29 @@
 
         showSection(elLoading);
 
-        var url = 'api/questions.php?category=' + encodeURIComponent(categorySlug) +
-            '&difficulty=' + encodeURIComponent(difficulty);
+        if (missedMode) {
+            if (!categorySlug) {
+                showError('Choose a category for missed-question practice.');
+                return;
+            }
+            var mq = 'api/missed.php?limit=50&category=' + encodeURIComponent(categorySlug);
+            QuizAPI.get(mq)
+                .then(function (mres) {
+                    var ids = (fixedIds && fixedIds.length) ? fixedIds : (mres.question_ids || []);
+                    if (!ids.length) {
+                        showError('No missed questions to practice yet. Finish a quiz and review your mistakes first.');
+                        return null;
+                    }
+                    return QuizAPI.get('api/questions.php?category=' + encodeURIComponent(categorySlug) + '&ids=' + ids.join(','));
+                })
+                .then(function (res) { if (res) applyQuizResponse(res); })
+                .catch(function (err) { showError(err.message); });
+            return;
+        }
 
-        QuizAPI.get(url)
-            .then(function (res) {
-                state.category = res.category;
-                state.questions = res.questions || [];
-                state.timeLimit = state.category.time_limit_seconds || 300;
-                state.remaining = state.timeLimit;
-
-                if (!state.questions.length) {
-                    showError('No questions are available for this category yet.');
-                    return;
-                }
-
-                elCategoryBadge.textContent = state.category.name;
-                showSection(elPlay);
-                renderQuestion();
-                startTimer();
-            })
+        QuizAPI.get('api/questions.php?category=' + encodeURIComponent(categorySlug) +
+            '&difficulty=' + encodeURIComponent(difficulty))
+            .then(applyQuizResponse)
             .catch(function (err) {
                 showError(err.message);
             });

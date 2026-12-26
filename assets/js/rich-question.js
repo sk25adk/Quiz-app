@@ -69,8 +69,133 @@
         return safe;
     }
 
+    function mediaFallback(url, alt, kind) {
+        return '<a class="q-media-link" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open ' + esc(kind) + ' ↗</a>' +
+            (alt ? '<div class="q-media-alt">' + esc(alt) + '</div>' : '');
+    }
+
+    function readLatexGroup(s, start) {
+        var depth = 0;
+        for (var i = start; i < s.length; i++) {
+            if (s[i] === '{') depth++;
+            else if (s[i] === '}') {
+                depth--;
+                if (depth === 0) return { content: s.slice(start + 1, i), next: i + 1 };
+            }
+        }
+        return { content: s.slice(start + 1), next: s.length };
+    }
+
+    function skipLatexSpace(s, i) {
+        while (i < s.length && /\s/.test(s[i])) i++;
+        return i;
+    }
+
+    var LATEX_SYMBOLS = {
+        times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓',
+        le: '≤', leq: '≤', ge: '≥', geq: '≥', ne: '≠', neq: '≠',
+        approx: '≈', infty: '∞', rightarrow: '→', leftarrow: '←',
+        Rightarrow: '⇒', Leftarrow: '⇐'
+    };
+
+    var LATEX_GREEK = {
+        alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', epsilon: 'ε', zeta: 'ζ',
+        eta: 'η', theta: 'θ', iota: 'ι', kappa: 'κ', lambda: 'λ', mu: 'μ',
+        nu: 'ν', xi: 'ξ', omicron: 'ο', rho: 'ρ', sigma: 'σ', tau: 'τ',
+        upsilon: 'υ', phi: 'φ', chi: 'χ', psi: 'ψ', omega: 'ω',
+        Alpha: 'Α', Beta: 'Β', Gamma: 'Γ', Delta: 'Δ', Epsilon: 'Ε', Theta: 'Θ',
+        Lambda: 'Λ', Xi: 'Ξ', Pi: 'Π', Sigma: 'Σ', Upsilon: 'Υ', Phi: 'Φ',
+        Psi: 'Ψ', Omega: 'Ω'
+    };
+
+    function latexToHtml(latex) {
+        var src = String(latex || '');
+        var BS = 92;
+        function conv(str) {
+            var out = '';
+            var i = 0;
+            while (i < str.length) {
+                if (str.charCodeAt(i) === BS) {
+                    var j = i + 1;
+                    while (j < str.length && ((str[j] >= 'A' && str[j] <= 'Z') || (str[j] >= 'a' && str[j] <= 'z'))) j++;
+                    var name = str.slice(i + 1, j);
+                    if (name === 'frac' || name === 'sqrt') {
+                        var p = skipLatexSpace(str, j);
+                        if (str[p] === '{') {
+                            var g1 = readLatexGroup(str, p);
+                            var p2 = skipLatexSpace(str, g1.next);
+                            if (name === 'frac' && str[p2] === '{') {
+                                var g2 = readLatexGroup(str, p2);
+                                out += '<span class="frac"><span class="frac-num">' + conv(g1.content) + '</span><span class="frac-den">' + conv(g2.content) + '</span></span>';
+                                i = g2.next;
+                                continue;
+                            }
+                            if (name === 'sqrt') {
+                                out += '<span class="sqrt">√' + conv(g1.content) + '</span>';
+                                i = g1.next;
+                                continue;
+                            }
+                        }
+                    }
+                    if (name === 'text' && str[j] === '{') {
+                        var g = readLatexGroup(str, j);
+                        out += '<span class="math-text">' + conv(g.content) + '</span>';
+                        i = g.next;
+                        continue;
+                    }
+                    if (name) {
+                        var sym = Object.prototype.hasOwnProperty.call(LATEX_SYMBOLS, name) ? LATEX_SYMBOLS[name] : null;
+                        if (!sym) sym = Object.prototype.hasOwnProperty.call(LATEX_GREEK, name) ? LATEX_GREEK[name] : null;
+                        out += sym ? sym : esc(String.fromCharCode(BS) + name);
+                        i = j;
+                        continue;
+                    }
+                    var special = str[i + 1] || '';
+                    if (['{', '}', '_', '%', '#', '\\'].indexOf(special) !== -1) {
+                        out += special === '\\' ? String.fromCharCode(BS) : special;
+                        i += 2;
+                        continue;
+                    }
+                }
+                if (str[i] === '^' || str[i] === '_') {
+                    var isSup = str[i] === '^';
+                    var p = i + 1;
+                    if (str[p] === '{') {
+                        var g = readLatexGroup(str, p);
+                        out += isSup ? '<sup>' + conv(g.content) + '</sup>' : '<sub>' + conv(g.content) + '</sub>';
+                        i = g.next;
+                        continue;
+                    }
+                    if (p < str.length) {
+                        out += isSup ? '<sup>' + conv(str[p]) + '</sup>' : '<sub>' + conv(str[p]) + '</sub>';
+                        i = p + 1;
+                        continue;
+                    }
+                }
+                out += esc(str[i]);
+                i++;
+            }
+            return out;
+        }
+        return conv(src);
+    }
+
+    function renderMathHtml(latex, alt) {
+        var label = alt || 'Mathematical expression';
+        try {
+            var html = latexToHtml(latex);
+            if (html.indexOf(String.fromCharCode(92)) !== -1) {
+                return '<div class="math-fallback"><span class="table-sub">Math (LaTeX):</span> <code>' + esc(latex) + '</code></div>';
+            }
+            return '<div class="math-block" role="math" aria-label="' + esc(label) + '">' + html + '</div>';
+        } catch (e) {
+            return '<div class="math-fallback"><span class="table-sub">Math (LaTeX):</span> <code>' + esc(latex) + '</code></div>';
+        }
+    }
+
     function renderMediaHtml(q) {
         var html = '';
+        var alt = q.media_alt || 'Question media';
         if (q.code_snippet) {
             var lang = q.code_language || 'code';
             html += (
@@ -85,15 +210,35 @@
         if (q.media_type === 'image' && q.media_url) {
             html += (
                 '<div class="q-media-wrap">' +
-                    '<img src="' + esc(q.media_url) + '" alt="Question illustration" loading="lazy">' +
+                    '<a href="' + esc(q.media_url) + '" target="_blank" rel="noopener noreferrer">' +
+                        '<img src="' + esc(q.media_url) + '" alt="' + esc(alt) + '" loading="lazy">' +
+                    '</a>' +
+                    mediaFallback(q.media_url, alt, 'image') +
                 '</div>'
             );
         } else if (q.media_type === 'video' && q.media_url) {
             html += (
                 '<div class="q-media-wrap">' +
-                    '<video src="' + esc(q.media_url) + '" controls preload="metadata"></video>' +
+                    '<video src="' + esc(q.media_url) + '" controls preload="metadata">' +
+                        'Your browser does not support video. ' +
+                        '<a href="' + esc(q.media_url) + '" target="_blank" rel="noopener noreferrer">Download the video</a>' +
+                    '</video>' +
+                    mediaFallback(q.media_url, alt, 'video') +
                 '</div>'
             );
+        } else if (q.media_type === 'audio' && q.media_url) {
+            html += (
+                '<div class="q-media-wrap">' +
+                    '<audio controls preload="metadata" src="' + esc(q.media_url) + '">' +
+                        'Your browser does not support audio. ' +
+                        '<a href="' + esc(q.media_url) + '" target="_blank" rel="noopener noreferrer">Download the audio</a>' +
+                    '</audio>' +
+                    mediaFallback(q.media_url, alt, 'audio') +
+                '</div>'
+            );
+        }
+        if (q.math_latex) {
+            html += renderMathHtml(q.math_latex, alt);
         }
         return html;
     }

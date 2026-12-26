@@ -1,13 +1,30 @@
 <?php
 require_once __DIR__ . '/../../config/auth.php';
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../config/audit.php';
 
 requireAdminApi();
 
 $allowedDiffs = ['easy', 'medium', 'hard'];
 $allowedOpts  = ['A', 'B', 'C', 'D'];
 $allowedTypes = ['mcq', 'multi', 'true_false', 'short_answer'];
-$allowedMedia = ['none', 'image', 'video'];
+$allowedMedia = ['none', 'image', 'video', 'audio'];
+
+function mediaExtension($url) {
+    $path = parse_url((string)$url, PHP_URL_PATH);
+    if (!$path) $path = (string)$url;
+    return strtolower(pathinfo((string)basename($path), PATHINFO_EXTENSION));
+}
+
+function allowedMediaExtension($type, $url) {
+    $map = [
+        'image' => ['png', 'jpg', 'jpeg', 'gif', 'webp'],
+        'video' => ['mp4', 'webm', 'ogv', 'ogg', 'm4v'],
+        'audio' => ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac'],
+    ];
+    if (!isset($map[$type])) return true;
+    return in_array(mediaExtension($url), $map[$type], true);
+}
 
 function validateQuestionRow($row, $categoryMap) {
     global $allowedDiffs, $allowedOpts, $allowedTypes, $allowedMedia;
@@ -55,6 +72,7 @@ function validateQuestionRow($row, $categoryMap) {
     }
 
     $codeSnippet = isset($row['code_snippet']) ? trim((string)$row['code_snippet']) : '';
+    if (strlen($codeSnippet) > 20000) $codeSnippet = substr($codeSnippet, 0, 20000);
     $codeLang = isset($row['code_language']) ? strtolower(trim((string)$row['code_language'])) : '';
     if (!in_array($codeLang, ['html', 'css', 'javascript', 'php', 'sql'], true)) {
         $codeLang = $codeSnippet !== '' ? 'javascript' : '';
@@ -70,7 +88,14 @@ function validateQuestionRow($row, $categoryMap) {
         $mediaUrl = '';
     } elseif (!preg_match('#^(https?://|/|[a-zA-Z0-9._-]+/)#', $mediaUrl)) {
         return ['error' => 'Media URL must be a valid http(s) URL or relative path.'];
+    } elseif (!allowedMediaExtension($mediaType, $mediaUrl)) {
+        return ['error' => 'Media URL extension is not allowed for ' . $mediaType . '.'];
     }
+
+    $mediaAlt = isset($row['media_alt']) ? trim((string)$row['media_alt']) : '';
+    if (mb_strlen($mediaAlt) > 255) $mediaAlt = substr($mediaAlt, 0, 255);
+    $mathLatex = isset($row['math_latex']) ? trim((string)$row['math_latex']) : '';
+    if (strlen($mathLatex) > 4000) $mathLatex = substr($mathLatex, 0, 4000);
 
     $optA = isset($row['option_a']) ? trim((string)$row['option_a']) : '';
     $optB = isset($row['option_b']) ? trim((string)$row['option_b']) : '';
@@ -147,6 +172,8 @@ function validateQuestionRow($row, $categoryMap) {
             'code_language'  => $codeLang !== '' ? $codeLang : null,
             'media_type'     => $mediaType,
             'media_url'      => $mediaUrl !== '' ? substr($mediaUrl, 0, 500) : null,
+            'media_alt'      => $mediaAlt !== '' ? $mediaAlt : null,
+            'math_latex'     => $mathLatex !== '' ? $mathLatex : null,
             'option_a'       => substr($optA, 0, 255),
             'option_b'       => substr($optB, 0, 255),
             'option_c'       => substr($optC, 0, 255),
@@ -248,6 +275,8 @@ try {
                 q.code_language,
                 q.media_type,
                 q.media_url,
+                q.media_alt,
+                q.math_latex,
                 q.option_a,
                 q.option_b,
                 q.option_c,
@@ -279,6 +308,12 @@ try {
                     'option_d'       => (string)$row['option_d'],
                     'correct_option' => (string)$row['correct_option'],
                     'explanation'    => (string)$row['explanation'],
+                    'code_snippet'   => (string)($row['code_snippet'] ?? ''),
+                    'code_language'  => (string)($row['code_language'] ?? ''),
+                    'media_type'     => (string)($row['media_type'] ?? 'none'),
+                    'media_url'      => (string)($row['media_url'] ?? ''),
+                    'media_alt'      => (string)($row['media_alt'] ?? ''),
+                    'math_latex'     => (string)($row['math_latex'] ?? ''),
                 ];
             }
             $filename = 'quizverse-questions-' . date('Y-m-d') . '.json';
@@ -303,6 +338,12 @@ try {
                 'option_d',
                 'correct_option',
                 'explanation',
+                'code_snippet',
+                'code_language',
+                'media_type',
+                'media_url',
+                'media_alt',
+                'math_latex',
             ]);
             foreach ($rows as $row) {
                 fputcsv($out, [
@@ -315,6 +356,12 @@ try {
                     $row['option_d'],
                     $row['correct_option'],
                     $row['explanation'],
+                    $row['code_snippet'] ?? '',
+                    $row['code_language'] ?? '',
+                    $row['media_type'] ?? 'none',
+                    $row['media_url'] ?? '',
+                    $row['media_alt'] ?? '',
+                    $row['math_latex'] ?? '',
                 ]);
             }
             fclose($out);
@@ -336,6 +383,8 @@ try {
                 'code_language'  => !empty($row['code_language']) ? (string)$row['code_language'] : 'javascript',
                 'media_type'     => !empty($row['media_type']) ? (string)$row['media_type'] : 'none',
                 'media_url'      => !empty($row['media_url']) ? (string)$row['media_url'] : '',
+                'media_alt'      => !empty($row['media_alt']) ? (string)$row['media_alt'] : '',
+                'math_latex'     => !empty($row['math_latex']) ? (string)$row['math_latex'] : '',
                 'option_a'       => (string)$row['option_a'],
                 'option_b'       => (string)$row['option_b'],
                 'option_c'       => (string)$row['option_c'],
@@ -377,9 +426,11 @@ try {
         $stmt = $pdo->prepare('
             INSERT INTO questions
                 (category_id, difficulty, question_type, question_text, code_snippet, code_language,
-                 media_type, media_url, option_a, option_b, option_c, option_d, correct_option, correct_answer, explanation)
+                 media_type, media_url, media_alt, math_latex, option_a, option_b, option_c, option_d,
+                 correct_option, correct_answer, explanation)
             VALUES
-                (:cid, :diff, :qtype, :qtext, :code, :clang, :mtype, :murl, :oa, :ob, :oc, :od, :correct, :cans, :exp)
+                (:cid, :diff, :qtype, :qtext, :code, :clang, :mtype, :murl, :alt, :math,
+                 :oa, :ob, :oc, :od, :correct, :cans, :exp)
         ');
         $stmt->execute([
             ':cid'     => $d['category_id'],
@@ -390,6 +441,8 @@ try {
             ':clang'   => $d['code_language'],
             ':mtype'   => $d['media_type'],
             ':murl'    => $d['media_url'],
+            ':alt'     => $d['media_alt'],
+            ':math'    => $d['math_latex'],
             ':oa'      => $d['option_a'],
             ':ob'      => $d['option_b'],
             ':oc'      => $d['option_c'],
@@ -399,7 +452,10 @@ try {
             ':exp'     => $d['explanation'],
         ]);
 
-        jsonResponse(['success' => true, 'id' => (int)$pdo->lastInsertId()], 201);
+        $newId = (int)$pdo->lastInsertId();
+        auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'question.create', 'question', $newId, 'Question #' . $newId, 'success', 201,
+            json_encode(['category_id' => $d['category_id'], 'difficulty' => $d['difficulty'], 'type' => $d['question_type']]));
+        jsonResponse(['success' => true, 'id' => $newId], 201);
     }
 
     if ($action === 'update') {
@@ -424,6 +480,8 @@ try {
                 code_language = :clang,
                 media_type = :mtype,
                 media_url = :murl,
+                media_alt = :alt,
+                math_latex = :math,
                 option_a = :oa,
                 option_b = :ob,
                 option_c = :oc,
@@ -442,6 +500,8 @@ try {
             ':clang'   => $d['code_language'],
             ':mtype'   => $d['media_type'],
             ':murl'    => $d['media_url'],
+            ':alt'     => $d['media_alt'],
+            ':math'    => $d['math_latex'],
             ':oa'      => $d['option_a'],
             ':ob'      => $d['option_b'],
             ':oc'      => $d['option_c'],
@@ -452,6 +512,8 @@ try {
             ':id'      => $id,
         ]);
 
+        auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'question.update', 'question', $id, 'Question #' . $id, 'success', 200,
+            json_encode(['category_id' => $d['category_id'], 'difficulty' => $d['difficulty'], 'type' => $d['question_type']]));
         jsonResponse(['success' => true]);
     }
 
@@ -468,7 +530,66 @@ try {
             jsonResponse(['success' => false, 'error' => 'Question not found.'], 404);
         }
 
+        auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'question.delete', 'question', $id, 'Question #' . $id, 'success', 200);
         jsonResponse(['success' => true]);
+    }
+
+    if ($action === 'bulk') {
+        $ids = isset($input['ids']) && is_array($input['ids'])
+            ? array_values(array_unique(array_filter(array_map('intval', $input['ids']), function ($v) { return $v > 0; })))
+            : [];
+        if (empty($ids)) {
+            jsonResponse(['success' => false, 'error' => 'No questions selected.'], 400);
+        }
+        $bulkAction = isset($input['bulk_action']) ? strtolower(trim((string)$input['bulk_action'])) : '';
+        if (!in_array($bulkAction, ['delete', 'duplicate'], true)) {
+            jsonResponse(['success' => false, 'error' => 'Unknown bulk action.'], 400);
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        try {
+            $pdo->beginTransaction();
+
+            if ($bulkAction === 'delete') {
+                $stmt = $pdo->prepare("DELETE FROM questions WHERE id IN ({$placeholders})");
+                $stmt->execute($ids);
+                $count = $stmt->rowCount();
+                $pdo->commit();
+                auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'question.bulk_delete', 'question', implode(',', array_slice($ids, 0, 20)), count($ids) . ' question(s) selected', 'success', 200, json_encode(['count' => $count]));
+                jsonResponse(['success' => true, 'bulk_action' => 'delete', 'count' => $count]);
+            }
+
+            $sel = $pdo->prepare("SELECT * FROM questions WHERE id IN ({$placeholders})");
+            $sel->execute($ids);
+            $rows = $sel->fetchAll(PDO::FETCH_ASSOC);
+            if (empty($rows)) {
+                $pdo->rollBack();
+                jsonResponse(['success' => false, 'error' => 'Questions not found.'], 404);
+            }
+
+            $insertCols = array_values(array_filter(array_keys($rows[0]), function ($c) { return $c !== 'id'; }));
+            $insert = $pdo->prepare('INSERT INTO questions (' . implode(',', $insertCols) . ') VALUES (' .
+                implode(',', array_fill(0, count($insertCols), '?')) . ')');
+
+            $count = 0;
+            foreach ($rows as $row) {
+                $vals = [];
+                foreach ($insertCols as $c) {
+                    $v = array_key_exists($c, $row) ? $row[$c] : null;
+                    if ($c === 'question_text' && is_string($v)) $v .= ' (copy)';
+                    $vals[] = $v;
+                }
+                $insert->execute($vals);
+                $count++;
+            }
+            $pdo->commit();
+            auditLog($pdo, (int)($_SESSION['user_id'] ?? 0), 'question.bulk_duplicate', 'question', implode(',', array_slice($ids, 0, 20)), count($ids) . ' question(s) selected', 'success', 200, json_encode(['count' => $count]));
+            jsonResponse(['success' => true, 'bulk_action' => 'duplicate', 'count' => $count]);
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            jsonResponse(['success' => false, 'error' => 'Bulk operation failed.'], 500);
+        }
     }
 
     if ($action === 'import') {
@@ -497,9 +618,12 @@ try {
 
         $insert = $pdo->prepare('
             INSERT INTO questions
-                (category_id, difficulty, question_text, option_a, option_b, option_c, option_d, correct_option, explanation)
+                (category_id, difficulty, question_text, code_snippet, code_language,
+                 media_type, media_url, media_alt, math_latex, option_a, option_b, option_c, option_d,
+                 correct_option, explanation)
             VALUES
-                (:cid, :diff, :qtext, :oa, :ob, :oc, :od, :correct, :exp)
+                (:cid, :diff, :qtext, :code, :clang, :mtype, :murl, :alt, :math,
+                 :oa, :ob, :oc, :od, :correct, :exp)
         ');
 
         $imported = 0;
@@ -523,6 +647,12 @@ try {
                 ':cid'     => $d['category_id'],
                 ':diff'    => $d['difficulty'],
                 ':qtext'   => $d['question_text'],
+                ':code'    => $d['code_snippet'],
+                ':clang'   => $d['code_language'],
+                ':mtype'   => $d['media_type'],
+                ':murl'    => $d['media_url'],
+                ':alt'     => $d['media_alt'],
+                ':math'    => $d['math_latex'],
                 ':oa'      => $d['option_a'],
                 ':ob'      => $d['option_b'],
                 ':oc'      => $d['option_c'],

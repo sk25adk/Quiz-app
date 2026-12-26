@@ -12,7 +12,7 @@ if ($categorySlug === '') {
 
 $pageTitle = 'Play Quiz — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/quiz.js?v=6'];
+$pageScripts = ['assets/js/quiz.js?v=10'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -23,14 +23,14 @@ require_once __DIR__ . '/includes/header.php';
         <!-- Loading State -->
         <div id="quizLoading" class="quiz-card center-state">
             <div class="spinner"></div>
-            <p>Loading your quiz questions…</p>
+            <p data-i18n="quiz.loading">Loading your quiz questions…</p>
         </div>
 
         <!-- Error State -->
         <div id="quizError" class="quiz-card center-state hidden">
-            <h2>Could not start quiz</h2>
-            <p id="quizErrorMsg">Something went wrong.</p>
-            <a href="dashboard.php" class="btn btn-primary">Back to Dashboard</a>
+            <h2 data-i18n="quiz.error">Could not start quiz</h2>
+            <p id="quizErrorMsg" data-i18n="quiz.something_wrong">Something went wrong.</p>
+            <a href="dashboard.php" class="btn btn-primary" data-i18n="quiz.back_dashboard">Back to Dashboard</a>
         </div>
 
         <!-- Active Quiz State -->
@@ -52,7 +52,7 @@ require_once __DIR__ . '/includes/header.php';
             <div class="quiz-reviewbar">
                 <span id="reviewSummary">Answered 0 of <span id="reviewTotal">0</span></span>
                 <span id="reviewFlagged" class="review-flagged">Flagged 0</span>
-                <button type="button" class="btn btn-ghost btn-sm" id="reviewBtn">Review</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="reviewBtn" data-i18n="quiz.review">Review</button>
             </div>
 
             <div class="quiz-card">
@@ -68,18 +68,18 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="quiz-modebar">
                     <label class="mode-toggle">
                         <input type="checkbox" id="studyMode">
-                        <span>Study mode (instant feedback)</span>
+                        <span data-i18n="quiz.study_mode">Study mode (instant feedback)</span>
                     </label>
                 </div>
 
                 <div id="questionFeedback" class="feedback-box hidden" aria-live="polite"></div>
 
                 <div class="quiz-controls">
-                    <button type="button" class="btn btn-ghost" id="flagBtn">Flag for review</button>
-                    <button type="button" class="btn btn-ghost" id="prevBtn">Previous</button>
+                    <button type="button" class="btn btn-ghost" id="flagBtn" data-i18n="quiz.flag">Flag for review</button>
+                    <button type="button" class="btn btn-ghost" id="prevBtn" data-i18n="quiz.previous">Previous</button>
                     <div class="quiz-dots" id="questionDots"></div>
-                    <button type="button" class="btn btn-primary" id="nextBtn">Next</button>
-                    <button type="button" class="btn btn-success hidden" id="submitBtn">Submit Quiz</button>
+                    <button type="button" class="btn btn-primary" id="nextBtn" data-i18n="quiz.next">Next</button>
+                    <button type="button" class="btn btn-success hidden" id="submitBtn" data-i18n="quiz.submit">Submit Quiz</button>
                 </div>
             </div>
         </div>
@@ -117,21 +117,28 @@ require_once __DIR__ . '/includes/header.php';
                         <span class="stat-label">Incorrect</span>
                         <strong class="stat-value text-bad" id="sumIncorrect">0</strong>
                     </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Percentile</span>
+                        <strong class="stat-value" id="sumPercentile">—</strong>
+                    </div>
                 </div>
                 <div class="pass-fail" id="passFailBadge"></div>
                 <div class="result-actions">
-                    <button type="button" class="btn btn-primary" id="retryBtn">Play Again</button>
-                    <button type="button" class="btn btn-secondary" id="shareCardBtn">Share Score Card</button>
-                    <button type="button" class="btn btn-ghost" id="challengeBtn">Challenge a Friend</button>
-                    <a href="dashboard.php" class="btn btn-secondary">All Categories</a>
-                    <a href="leaderboard.php" class="btn btn-ghost">Leaderboard</a>
+                    <button type="button" class="btn btn-primary" id="retryBtn" data-i18n="quiz.play_again">Play Again</button>
+                    <button type="button" class="btn btn-secondary hidden" id="practiceMissedBtn">Practice Missed</button>
+                    <button type="button" class="btn btn-secondary" id="shareCardBtn" data-i18n="quiz.share_card">Share Score Card</button>
+                    <button type="button" class="btn btn-ghost" id="challengeBtn" data-i18n="quiz.challenge_friend">Challenge a Friend</button>
+                    <button type="button" class="btn btn-ghost" id="printResultsBtn" data-i18n="quiz.print_pdf">Print / Save PDF</button>
+                    <button type="button" class="btn btn-ghost" id="emailResultsBtn" data-i18n="quiz.email_results">Email Results</button>
+                    <a href="dashboard.php" class="btn btn-secondary" data-i18n="quiz.all_categories">All Categories</a>
+                    <a href="leaderboard.php" class="btn btn-ghost" data-i18n="quiz.leaderboard">Leaderboard</a>
                 </div>
             </div>
 
             <div class="section-head" style="margin-top: 2.25rem;">
                 <div>
-                    <h3>Answer Review</h3>
-                    <p>See what you got right and read the explanations below.</p>
+                    <h3 data-i18n="quiz.answer_review">Answer Review</h3>
+                    <p data-i18n="quiz.review_sub">See what you got right and read the explanations below.</p>
                 </div>
             </div>
             <div id="reviewList" class="review-list"></div>

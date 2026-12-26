@@ -1,5 +1,6 @@
 (function () {
     var api = window.QuizAPI;
+    var bookmarkCount = 0;
     async function load() {
         try {
             var data = await api.get('api/profile.php');
@@ -25,6 +26,12 @@
                 return '<div class="bookmark-item"><div class="bookmark-body"><strong>' + api.escapeHtml(b.category_name) + '</strong> · ' + api.escapeHtml(b.difficulty) + '<p>' + api.escapeHtml(b.question_text) + '</p></div><button type="button" class="btn btn-ghost btn-sm bookmark-remove" data-qid="' + (b.question_id || '') + '" aria-label="Remove bookmark">Remove</button></div>';
             }).join('') : '<p class="table-empty">No bookmarks yet.</p>';
 
+            bookmarkCount = data.bookmarks.length;
+            var bookmarksTitle = document.getElementById('bookmarksTitle');
+            if (bookmarksTitle && window.QuizI18n) {
+                bookmarksTitle.textContent = QuizI18n.t('profile.bookmarks_count', { count: bookmarkCount });
+            }
+
             bookmarks.querySelectorAll('.bookmark-remove').forEach(function (btn) {
                 btn.addEventListener('click', async function () {
                     var qid = parseInt(btn.getAttribute('data-qid'), 10);
@@ -43,7 +50,7 @@
                 new Chart(ctx, {
                     type: 'line',
                     data: {
-                        labels: data.trend.map(function (t) { return t.created_at.substring(0, 10); }),
+                        labels: data.trend.map(function (t) { return window.QuizI18n ? QuizI18n.formatDate(t.created_at) : t.created_at.substring(0, 10); }),
                         datasets: [{ label: 'Score %', data: data.trend.map(function (t) { return Number(t.percentage); }), borderColor: '#6366f1', fill: false }]
                     }
                 });
@@ -132,6 +139,153 @@
             current.value = '';
             next.value = '';
         } catch (e) { showToast(e.message, 'error'); }
+    });
+
+    function downloadFile(filename, content, type) {
+        var blob = new Blob([content], { type: type });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
+
+    function toCsv(rows) {
+        if (!rows.length) return '';
+        var headers = Object.keys(rows[0]);
+        var esc = function (v) {
+            var s = v === null || v === undefined ? '' : String(v);
+            if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+            return s;
+        };
+        var lines = [headers.map(esc).join(',')];
+        rows.forEach(function (r) {
+            lines.push(headers.map(function (h) { return esc(r[h]); }).join(','));
+        });
+        return '\uFEFF' + lines.join('\r\n');
+    }
+
+    function exportRows(data) {
+        var rows = [];
+        (data.quiz_attempts || []).forEach(function (a) {
+            var answers = a.answers || [];
+            if (!answers.length) {
+                rows.push({
+                    attempt_id: a.attempt_id, created_at: a.created_at, category: a.category_name,
+                    score: a.score, total_questions: a.total_questions, percentage: a.percentage,
+                    time_taken_seconds: a.time_taken_seconds, question_id: '', question_text: '',
+                    question_type: '', difficulty: '', selected_option: '', is_correct: '', explanation: ''
+                });
+                return;
+            }
+            answers.forEach(function (ans) {
+                rows.push({
+                    attempt_id: a.attempt_id, created_at: a.created_at, category: a.category_name,
+                    score: a.score, total_questions: a.total_questions, percentage: a.percentage,
+                    time_taken_seconds: a.time_taken_seconds, question_id: ans.question_id,
+                    question_text: ans.question_text, question_type: ans.question_type,
+                    difficulty: ans.difficulty, selected_option: ans.selected_option,
+                    is_correct: ans.is_correct ? '1' : '0', explanation: ans.explanation || ''
+                });
+            });
+        });
+        return rows;
+    }
+
+    async function exportData(format) {
+        try {
+            var res = await api.post('api/profile.php', { action: 'export_data' });
+            var data = res.data || {};
+            var stamp = new Date().toISOString().slice(0, 10);
+            if (format === 'json') {
+                downloadFile('quizverse-data-' + stamp + '.json', JSON.stringify(data, null, 2), 'application/json');
+            } else {
+                downloadFile('quizverse-data-' + stamp + '.csv', toCsv(exportRows(data)), 'text/csv;charset=utf-8');
+            }
+            showToast('Export ready', 'success');
+        } catch (e) { showToast(e.message, 'error'); }
+    }
+
+    var exportJsonBtn = document.getElementById('exportJsonBtn');
+    var exportCsvBtn = document.getElementById('exportCsvBtn');
+    if (exportJsonBtn) exportJsonBtn.addEventListener('click', function () { exportData('json'); });
+    if (exportCsvBtn) exportCsvBtn.addEventListener('click', function () { exportData('csv'); });
+
+    var deleteModal = document.getElementById('deleteAccountModal');
+    var deleteOpen = document.getElementById('deleteAccountBtn');
+    var deleteCancel = document.getElementById('deleteAccountCancel');
+    var deleteConfirmBtn = document.getElementById('deleteAccountConfirm');
+    var deletePassword = document.getElementById('deletePassword');
+    var deleteConfirm = document.getElementById('deleteConfirm');
+    var deleteAlert = document.getElementById('deleteAccountAlert');
+
+    function showDeleteError(msg) {
+        if (!deleteAlert) return;
+        deleteAlert.textContent = msg;
+        deleteAlert.classList.remove('hidden');
+    }
+
+    if (deleteOpen && deleteModal) {
+        deleteOpen.addEventListener('click', function () {
+            deleteModal.classList.remove('hidden');
+            deletePassword.value = '';
+            deleteConfirm.value = '';
+            deleteAlert.classList.add('hidden');
+            deleteAlert.textContent = '';
+            Forms.clearError(deletePassword);
+            Forms.clearError(deleteConfirm);
+            deletePassword.focus();
+        });
+    }
+    [deletePassword, deleteConfirm].forEach(function (el) {
+        if (!el) return;
+        el.addEventListener('input', function () { Forms.clearError(el); });
+    });
+    if (deleteCancel && deleteModal) deleteCancel.addEventListener('click', function () { deleteModal.classList.add('hidden'); });
+    if (deleteModal) deleteModal.addEventListener('click', function (e) { if (e.target === deleteModal) deleteModal.classList.add('hidden'); });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && deleteModal && !deleteModal.classList.contains('hidden')) deleteModal.classList.add('hidden');
+    });
+    if (deleteConfirmBtn) {
+        deleteConfirmBtn.addEventListener('click', async function () {
+            deleteAlert.classList.add('hidden');
+            var ok = Forms.validate(deletePassword, [
+                function (v) { if (!v) return 'Enter your current password.'; return ''; }
+            ]);
+            ok = Forms.validate(deleteConfirm, [
+                function (v) { if (v.trim() !== 'DELETE') return 'Type DELETE to confirm.'; return ''; }
+            ]) && ok;
+            if (!ok) {
+                var first = deleteModal.querySelector('.is-invalid');
+                if (first) first.focus();
+                return;
+            }
+            deleteConfirmBtn.disabled = true;
+            var original = deleteConfirmBtn.textContent;
+            deleteConfirmBtn.textContent = 'Deleting…';
+            try {
+                await api.post('api/profile.php', {
+                    action: 'delete_account',
+                    current_password: deletePassword.value,
+                    confirmation: 'DELETE'
+                });
+                showToast('Account deleted.', 'success');
+                setTimeout(function () { window.location.href = 'index.php'; }, 1200);
+            } catch (e) {
+                showDeleteError(e.message);
+                deleteConfirmBtn.disabled = false;
+                deleteConfirmBtn.textContent = original;
+            }
+        });
+    }
+
+    var langSel = document.getElementById('languageSelect');
+    if (langSel) langSel.addEventListener('change', function () {
+        var t = document.getElementById('bookmarksTitle');
+        if (t && window.QuizI18n) t.textContent = QuizI18n.t('profile.bookmarks_count', { count: bookmarkCount });
     });
 
     bindProfileClear();
