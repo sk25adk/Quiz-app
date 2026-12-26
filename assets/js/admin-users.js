@@ -10,6 +10,7 @@
     var searchTimer = null;
 
     function showAlert(msg, type) {
+        if (window.showToast) { window.showToast(msg, type); return; }
         pageAlert.textContent = msg;
         pageAlert.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     }
@@ -105,26 +106,38 @@
             confirmMsg = 'Permanently delete user "' + u.username + '" and all their quiz history? This cannot be undone.';
         }
 
-        if (confirmMsg && !window.confirm(confirmMsg)) return;
+        var confirmText = 'Confirm';
+        if (action === 'delete') confirmText = 'Delete user';
+        else if (action === 'reset_history') confirmText = 'Reset history';
+        else if (action === 'toggle_suspend') confirmText = (u.is_suspended ? 'Unsuspend' : 'Suspend');
+        else if (action === 'toggle_role') confirmText = (u.role === 'admin' ? 'Demote' : 'Promote');
 
-        btn.disabled = true;
-        QuizAPI.post('../api/admin/users.php', { action: action, id: id })
-            .then(function (res) {
-                if (action === 'toggle_role') {
-                    showAlert('Updated "' + u.username + '" role to ' + res.role + '.', 'success');
-                } else if (action === 'toggle_suspend') {
-                    showAlert('Account "' + u.username + '" is now ' + (res.is_suspended ? 'suspended' : 'active') + '.', 'success');
-                } else if (action === 'reset_history') {
-                    showAlert('Cleared ' + res.deleted_attempts + ' attempt(s) for "' + u.username + '".', 'success');
-                } else if (action === 'delete') {
-                    showAlert('Deleted user "' + u.username + '".', 'success');
-                }
-                loadUsers();
-            })
-            .catch(function (err) {
-                showAlert(err.message, 'error');
-                btn.disabled = false;
-            });
+        window.confirmAction({
+            title: 'Confirm ' + (action === 'delete' ? 'deletion' : action === 'reset_history' ? 'history reset' : action === 'toggle_suspend' ? (u.is_suspended ? 'unsuspend' : 'suspend') : 'role change'),
+            message: confirmMsg,
+            confirmText: confirmText,
+            danger: true
+        }).then(function (ok) {
+            if (!ok) return;
+            btn.disabled = true;
+            QuizAPI.post('../api/admin/users.php', { action: action, id: id })
+                .then(function (res) {
+                    if (action === 'toggle_role') {
+                        showAlert('Updated "' + u.username + '" role to ' + res.role + '.', 'success');
+                    } else if (action === 'toggle_suspend') {
+                        showAlert('Account "' + u.username + '" is now ' + (res.is_suspended ? 'suspended' : 'active') + '.', 'success');
+                    } else if (action === 'reset_history') {
+                        showAlert('Cleared ' + res.deleted_attempts + ' attempt(s) for "' + u.username + '".', 'success');
+                    } else if (action === 'delete') {
+                        showAlert('Deleted user "' + u.username + '".', 'success');
+                    }
+                    loadUsers();
+                })
+                .catch(function (err) {
+                    showAlert(err.message, 'error');
+                    btn.disabled = false;
+                });
+        });
     });
 
     filterSelect.addEventListener('change', loadUsers);

@@ -64,6 +64,7 @@
     var searchTimer = null;
 
     function showPageAlert(msg, type) {
+        if (window.showToast) { window.showToast(msg, type); return; }
         pageAlert.textContent = msg;
         pageAlert.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     }
@@ -248,17 +249,24 @@
         }
 
         if (action === 'delete') {
-            if (!window.confirm('Delete this question?\n\n"' + q.question_text + '"')) return;
-            btn.disabled = true;
-            QuizAPI.post('../api/admin/questions.php', { action: 'delete', id: id })
-                .then(function () {
-                    showPageAlert('Question deleted.', 'success');
-                    loadQuestions();
-                })
-                .catch(function (err) {
-                    showPageAlert(err.message, 'error');
-                    btn.disabled = false;
-                });
+            window.confirmAction({
+                title: 'Delete question',
+                message: 'Delete this question?\n\n"' + q.question_text + '"\n\nThis cannot be undone.',
+                confirmText: 'Delete question',
+                danger: true
+            }).then(function (ok) {
+                if (!ok) return;
+                btn.disabled = true;
+                QuizAPI.post('../api/admin/questions.php', { action: 'delete', id: id })
+                    .then(function () {
+                        showPageAlert('Question deleted.', 'success');
+                        loadQuestions();
+                    })
+                    .catch(function (err) {
+                        showPageAlert(err.message, 'error');
+                        btn.disabled = false;
+                    });
+            });
         }
     });
 

@@ -26,11 +26,13 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="form-group">
                     <label for="identifier">Username or Email</label>
                     <input type="text" id="identifier" name="identifier" placeholder="e.g. alex or alex@example.com" required autocomplete="username">
+                    <div class="field-error hidden" id="err-identifier" role="alert"></div>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+                    <div class="field-error hidden" id="err-password" role="alert"></div>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Log In</button>

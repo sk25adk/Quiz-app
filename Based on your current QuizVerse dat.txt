@@ -551,3 +551,883 @@ Here's a comprehensive catalog of new features for QuizVerse, grouped so you can
 64. **Multi-language content** per question (i18n questions).
 
 If you tell me which 2–3 to start with (e.g., **Audit Log**, **Scheduled Contests**, **Adaptive Difficulty**, or **Question Reporting Queue**), I can implement them incrementally.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Here are additional features a quiz app should have, grouped by difficulty. I've excluded what you already have (auth, quiz modes, rich question types, gamification, profile/mastery/bookmarks, reporting, challenges, public profiles, admin/audit/contests/maintenance/anti-cheat/backups/email, PWA, theme, i18n, offline/push spec).
+
+## Beginner (easy to add, high perceived value)
+
+1. **Confirm-don't-leave / unsaved changes warning** while answering.
+2. **Question flagging for "not sure"** (mark for review, revisit before submit).
+3. **Review & progress bar** during quiz (question counter, progress, time remaining).
+4. **Per-question feedback toggle** (instant vs end-of-quiz) — study vs exam mode.
+5. **Exit/confirm submit** ("Are you sure? Unanswered = wrong").
+6. **Result summary cards** (score, accuracy, time, correct/incorrect counts, pass/fail).
+7. **Retry / replay last quiz** and "practice missed questions" (uses bookmarks already).
+8. **Category/difficulty filters on leaderboard** and personal stats.
+9. **Simple empty/loading/error states** everywhere.
+10. **Tooltips/info icons** explaining terms (XP, streak, mastery).
+11. **Focus/outline styles + basic keyboard Tab navigation** (foundational a11y).
+12. **Dark/light contrast check & mobile layout polish.**
+13. **Local "recently played" list** (client-side) without backend.
+14. **Copy invite/share link** buttons (clipboard) for results.
+15. **Basic form validation & inline error messages** on auth/profile.
+
+## Intermediate (needs backend/data, moderate effort)
+
+16. **Question hints system** (XP cost, atomic debit) — spec'd earlier.
+17. **Achievements/badges manager** (custom rules, manual award/revoke).
+18. **Streak freeze / recovery** and weekly/monthly seasonal leaderboards.
+19. **User search & profiles** (public profile with ranks/badges/top scores).
+20. **Friend requests / follow** and activity feed ("X scored 100%").
+21. **Question reporting queue** (done-ish) + **admin analytics dashboard** (charts: attempts over time, category comparison).
+22. **CSV/JSON import/export** for questions and users (bulk).
+23. **Scheduled contests/events** with auto open/close and event leaderboards.
+24. **Notifications center** (in-app bell) for events/mentions/reports.
+25. **Password reset via email** and **email verification**.
+26. **Remember-me / session management** (active devices, logout elsewhere).
+27. **Prevent duplicate submissions / idempotency keys** and draft autosave/resume.
+28. **Per-question timer + overall timer modes** (dual timer).
+29. **Ordering (drag-and-drop) question type** and **multi-select/true-false refinements**.
+30. **Code execution sandbox** (output-based questions) with isolation.
+31. **Adaptive difficulty** (real-time selection based on accuracy).
+32. **Hints/scoring penalties** and **partial credit** for ordering.
+33. **Push notifications** (web push) for daily reminders.
+34. **Offline mode** (cached questions, queued submissions, sync).
+35. **PWA install improvements** (icons, offline shell, add-to-home-screen prompt).
+36. **Accessibility pass**: keyboard shortcuts (1–4, Enter), screen-reader live regions, focus management.
+37. **Multi-language full coverage** (i18n) beyond shell labels.
+38. **Data export for users** (their attempts/profiles) and account deletion.
+39. **Admin audit log UI + rate limiting + anomaly flags** (spec'd).
+40. **Backup/restore utility and mail/templates module** (spec'd).
+
+## Advanced (complex architecture/scale)
+
+41. **Live multiplayer rooms** (WebSocket/polling lobby, synchronized scoring).
+42. **1v1 real-time duels** with matchmaking and live leaderboards.
+43. **Adaptive IRT-based assessment engine** (2PL/3PL, calibration, ability estimates).
+44. **Question banking & versioning** (drafts, publish, immutable history, reuse).
+45. **Randomized secure sets** with server-seeded ordering and per-attempt hashing.
+46. **Anti-cheat beyond heuristics**: keystroke/timing analytics, device/IP risk scoring, browser/behavioral signals, integrity checks.
+47. **Sandboxed code execution at scale** (containers/Firecracker, quotas, pooling, deterministic grading).
+48. **Real-time collaborative/group quizzes** and classrooms/groups with assignments.
+49. **Learning paths / curricula** with prerequisites, mastery gates, and recommendations.
+50. **Analytics engine**: event streaming, dashboards, forecasting, cohort/engagement analysis.
+51. **Plugin/rule engine** for badges, XP, conditions, and notifications (declarative).
+52. **Multi-tenant / multi-organisation** support with roles/scoping.
+53. **APIs & webhooks** for integrations, plus SDKs.
+54. **Caching/performance at scale** (Redis, query optimization, CDN, virtualization of long lists).
+55. **Offline-first sync engine** (conflict resolution, CRDT-ish/merge rules, background sync).
+56. **Advanced push/notification orchestration** (delivery, preferences, quiet hours, fallback channels).
+57. **Accessibility conformance (WCAG AA/AAA)** automated + manual audits, screen-reader/refresh/OCR support.
+58. **Security program**: encryption at rest/in transit, secrets management, audit hash-chaining, compliance (GDPR/FERPA-style), penetration testing.
+59. **Observability stack** (metrics, tracing, alerting, SLOs) for quiz/submission/paths.
+60. **AI-assisted features** (question generation, explanations, plagiarism/incorrect-answer detection, adaptive tutoring) with guardrails.
+
+Want me to turn any of these into a concrete spec + implementation plan (like the previous ones), or start with a specific beginner/intermediate item?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Here's a complete inventory of what's been implemented in QuizVerse so far, grouped by area.
+
+## Core App & Auth
+- **Pages:** home (`index.php`), dashboard, login, register, leaderboard, quiz play, modes selector, profile, public profile, certificate, challenge runner.
+- **Auth/session:** `config/auth.php` — session with 7-day cookie, httpOnly/SameSite, CSRF token gen + verify (`hash_equals`), login/logout API, role checks (`isAdmin`, `requireLoginPage`, `requireAdminPage`, `requireAdminApi`), JSON response + input helpers, HTML escaping.
+- **DB layer:** `config/db.php` (PDO, exceptions, associative fetch, no emulated prepares), `config/settings.php` (app settings with safe defaults/caching), `config/gamification.php` (XP/levels/streaks/badges), `config/quiz_helpers.php` (answer grading for MCQ/multi/true-false/short-answer, public question serialization that hides correct answers).
+
+## Quiz Engine
+- **Question types:** MCQ, multi-select, true/false, short answer (pipe-separated accepted answers), plus code snippets and image/video media (`rich_questions_migration.sql`, `serializePublicQuestion`, `QuizRich`).
+- **Quiz modes:** practice, survival, daily, custom builder, blitz (`modes.php`, `api/modes.php`, `quiz_mode_scores` table).
+- **Taking flow:** `quiz.php` + `quiz.js` — timer, question dots/navigation, keyboard shortcuts (A–D select, Enter next), review/progress bar (answered-based progress, review summary, full Review modal with jump-to-question), flag-for-review with review modal, unsaved-changes leave warning (modal + `beforeunload`), study-mode instant per-question feedback via new `api/check_answer.php`.
+- **Grading/submission:** `api/submit.php` — grades, records `quiz_attempts` + `quiz_attempt_answers`, awards gamification, returns review.
+- **Results:** score ring, headline, review list with per-question "Report question" buttons, shareable score-card PNG (canvas), share 1v1 challenge link.
+
+## Gamification & Progression
+- XP, levels (sqrt curve), current/longest streaks (UTC dates), perfect/high/speed bonuses, badge unlocking (`first_quiz`, `perfect_score`, `js_ninja`, `html_master`, `speed_demon`, `streak_3/7`, `quiz_veteran`), `api/gamification.php`.
+
+## Profile & Progress
+- `profile.php` + `api/profile.php`: avatar URL, display name, bio, favorite category, password change, category mastery bars, score trend chart, bookmarks list.
+- Bookmarks (`question_bookmarks`) — save/replay questions (API `api/profile.php` toggle).
+- `public-profile.php`: public profile with rank, stats, top scores, badges.
+
+## Social & Competition
+- **Question reporting:** "Report question" on review → `api/reports.php`; admin queue `admin/reports.php` (open/resolved/dismissed, resolve/dismiss).
+- **1v1 challenges:** `api/challenges.php` (create/retrieve), `api/challenge_submit.php`, `challenge.php` + `challenge.js`.
+- **Shareable score cards** (PNG download) and challenge links from results.
+
+## Leaderboard & Modes Data
+- `leaderboard.php` + `api/leaderboard.php`, `api/history.php`, `api/categories.php`, `api/modes.php`; daily/mode score tables.
+
+## Admin Panel (`/admin/`)
+- `admin/index.php` (KPIs, recent attempts/users, refresh), `categories.php`, `questions.php` (with CSV/JSON import-export), `users.php` (search/promote/suspend/reset), `analytics.php`, `settings.php`, **`reports.php`** (question report queue).
+- Admin APIs: `api/admin/overview.php`, `users.php`, `questions.php`, `categories.php`, `settings.php`, `analytics.php`; `assets/js/admin*.js`.
+
+## UX / Design / Accessibility / Platform
+- Light/dark **theme toggle** (localStorage, CSS overrides), **multi-language switcher** (EN/NE/HI/ES via `i18n.js` + `data-i18n`), nav/mobile menu.
+- **PWA:** `manifest.json` (SVG icon, correct start_url/scope), `sw.js` (installable, caching: precache + network-first API/static cache-first).
+- **SEO/OG meta** in header, skip-link (removed per request), `tabindex="-1"` main, focus-visible, reduced-motion, responsive CSS.
+- `assets/css/style.css` — extensive theming, cards, modals, badges, mastery bars, feedback boxes, review bar, flag states.
+
+## Database / Migrations
+- `schema.sql` (base schema + 50 seed questions + categories + settings).
+- Individual migrations: `admin_migration.sql`, `gamification_migration.sql`, `modes_migration.sql`, `rich_questions_migration.sql`, `profile_migration.sql`, `social_migration.sql`.
+- **`full_migration.sql`** — consolidated, idempotent (re-runnable) migration covering all columns/tables/seeds.
+
+## API Surface (total ~23 endpoints)
+`login, register, logout, categories, questions, modes, submit, history, leaderboard, gamification, profile, check_answer, reports, challenges, challenge_submit` + `admin/{overview,users,questions,categories,settings,analytics}`.
+
+## Known Gaps / Not Yet Implemented
+- Auto-append migration runner/version tracking (suggested `tools/migrate.php`).
+- Scheduled contests engine, maintenance mode, audit log table, rate limiting/anti-cheat, SMTP/email templates, DB backup export — these were only specified, not built.
+- Question flagging/review UI has no persistent "reviewed by admin" workflow beyond reports queue.
+- Offline caching/sync and web push are specified but not implemented.
+- Multiplayer rooms, friend list, adaptive difficulty, ordering question type, code-execution sandbox — spec-only.
+
+Want me to start closing any of these gaps (e.g., the migration runner, or the audit log + maintenance mode as a pair)?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+I inspected the actual files (not memory). Here's the verified audit.
+
+## How I checked
+Read every `config/*.php`, every `api/*.php` (incl. `api/admin/*`), all pages, and grepped the JS for wiring (bookmarks, gamification, certificate, i18n, etc.). Findings below are evidence-based.
+
+---
+
+## ✅ Fully implemented & working
+
+**Auth & session** — `config/auth.php` (7-day cookie, httpOnly/Secure/SameSite, CSRF via `hash_equals`, `requireLoginPage`/`requireAdminPage`/`requireAdminApi`), `api/login.php` (username/email, suspend check, role), `api/register.php` (validation, duplicate checks, `registration_open` gate, bcrypt), `api/logout.php`. Solid.
+
+**Question types & grading** — `config/quiz_helpers.php` grades `mcq`, `multi` (sorted set), `true_false`, `short_answer` (pipe-separated accepted answers, whitespace/case-insensitive). `serializePublicQuestion()` never leaks correct answers. Rich fields (code snippet, language, image/video media) supported. `api/submit.php` grades, writes attempt + answers in a transaction, awards gamification, returns review.
+
+**Quiz modes** — `api/modes.php` + `modes.js` (714 lines): practice, survival (lives), daily (deterministic `RAND(seed)` per day, `played_today`, daily leaderboard), custom (categories/count/timer), blitz (60s). `api/modes.php` also has single-question `check` for instant feedback.
+
+**Admin panel** — `admin/index.php` (KPIs via `api/admin/overview.php`), `categories.php`, `questions.php` (CRUD + CSV/JSON import/export via `api/admin/questions.php`, 551 lines, validated, max 500/import), `users.php` (search/filter + promote/demote/suspend/reset-history/delete via `api/admin/users.php`, self-actions blocked), `analytics.php` (attempt log + delete attempt + per-question accuracy insights via `api/admin/analytics.php`), `settings.php` (defaults + registration/leaderboard/announcement toggles). `admin/reports.php` (report queue, resolve/dismiss).
+
+**Social** — `api/reports.php` + `admin/reports.php` (report queue); `api/challenges.php` + `api/challenge_submit.php` + `challenge.php`/`challenge.js` (1v1 link, submit); `public-profile.php` (rank by XP, stats, top scores, badges); score-card PNG + challenge link in results.
+
+**Profile** — `profile.php` + `api/profile.php`: avatar/display name/bio/fav category/password change, mastery bars, score trend (Chart.js), bookmarks list.
+
+**Leaderboard** — `api/leaderboard.php` (global + category filter, `leaderboard_visible` setting), `leaderboard.js`.
+
+**History** — `api/history.php` (stats + last 20) with client-side pagination on `dashboard.js`.
+
+**PWA / theme / a11y / SEO** — `manifest.json` + `sw.js` (registered in header), theme toggle with CSS overrides + localStorage, focus-visible/reduced-motion/`tabindex="-1"` main, OG/SEO meta, keyboard shortcuts (1–4, Enter) in `quiz.js`.
+
+**Database** — `schema.sql` (base + 50 seeded questions + 5 categories), `full_migration.sql` (idempotent, I created), plus individual migrations; `profile_migration.sql`/`social_migration.sql` now re-runnable.
+
+---
+
+## ⚠️ Partially implemented / backend-only (not visible in UI)
+
+| Feature | Status | Issue |
+|---|---|---|
+| **Gamification (XP/levels/streaks/badges)** | Engine complete (`config/gamification.php`, `api/gamification.php`, `submit.php` returns it) | **Never displayed.** `dashboard.js`/`profile.js`/`quiz.js` never call it or render XP/level/badges/new badges. `api/gamification.php` is an orphan endpoint (no caller). So a user earns XP/badges but sees no feedback anywhere. |
+| **Bookmarks** | `api/profile.php` has `toggle_bookmark` | **No UI calls it.** `profile.js` only *reads* the list; there's no "bookmark" button on questions/results. Can't save from the app. |
+| **Certificates** | `certificate.php` exists (232 lines) | **Unlinked.** Nothing references `certificate.php`; `submit.php` returns `certificate_ready` but results don't offer it. Orphan page. |
+| **Per-question instant feedback** | Works for standard quiz (`api/check_answer.php` + study toggle) and modes (`api/modes.php` `check`) | `check_answer.php` doesn't require CSRF; `api/modes.php` `check` doesn't verify the question is in the active quiz (minor probing). |
+| **Report queue** | Implemented | `api/profile.php` uses `requireLoginPage()` (HTTP redirect) instead of JSON 401 — an AJAX call while logged out gets HTML, breaking `fetch` JSON parsing. |
+| **History pagination** | Client-side | `api/history.php` caps at `LIMIT 20`, so pagination only ever spans ≤2 pages. No server-side pagination. |
+
+---
+
+## ❌ Not implemented (spec/design only)
+
+Confirmed by grep — these appear **only** in the stray `Based on your current QuizVerse dat.txt` (a transcript dump, not code):
+
+- **Audit log / activity table** — no `admin_audit` table or logging.
+- **Maintenance mode** — no flag/middleware/page.
+- **Scheduled contests / auto open-close** — `contests` tables absent.
+- **Rate limiting / anti-cheat** — none (no `security_events`, no throttling; login/brute-force unprotected).
+- **DB backup export (JSON/SQL)** — none.
+- **SMTP / email templates / queue** — none (`mail_settings`, `email_templates`, `email_queue` absent).
+- **Code execution sandbox** — none (no `execute` endpoint/worker).
+- **Paid hints / hint XP cost** — none (the "feedback" is free instant feedback, not XP-priced hints).
+- **Adaptive difficulty** — none (`api/modes.php` uses plain `RAND()`).
+- **Ordering (drag-and-drop) question type** — not supported by grading or UI.
+- **Dual timers (per-question vs overall)** — only overall quiz timer; no per-question mode.
+- **Offline mode / push notifications** — none (only manifest/SW for installability, no offline data or push).
+- **Public "report/flag" from questions outside results** — only the results screen.
+- **Multiplayer rooms / friend list / 1v1 live** — 1v1 challenge links exist; live rooms/friends do not.
+
+---
+
+## 🔴 Bugs / risks worth fixing
+
+1. **Fresh install is incomplete with `schema.sql` alone.** `schema.sql` lacks `users.display_name/bio/avatar_url/favorite_category_id`, `questions.report_count`, and the tables `badges`, `user_badges`, `question_bookmarks`, `question_reports`, `challenges`, `challenge_attempts`. A fresh import of only `schema.sql` will break `profile.php` (selects missing columns), gamification, bookmarks, reports, and challenges. **Run `full_migration.sql` after `schema.sql`.**
+2. **Tamperable scores for modes.** `api/modes.php` `finish` accepts a client-supplied `score`/`total_answered` when no `answers` array is sent — survival/blitz/practice scores can be forged. Server should grade or at least validate against expected totals.
+3. **No security headers** (CSP, `X-Frame-Options`, HSTS) and **no rate limiting** (login brute-force).
+4. **`api/profile.php` returns a redirect (HTML) for guests** instead of JSON — breaks AJAX on session expiry.
+5. **`reset_history`** only deletes `quiz_attempts`, not `quiz_mode_scores`/`challenge_attempts` — "reset history" is partial.
+6. **Daily challenge** has no unique constraint per (user, date) — can insert duplicate rows (leaderboard uses MAX, but data is noisy).
+7. **PWA icons** are SVG only; some browsers/install prompts want ≥192px PNG.
+8. **`api/modes.php` `check`** doesn't scope to the active quiz (unlike `check_answer.php`).
+9. Stray file `Based on your current QuizVerse dat.txt` (32 KB transcript) — safe to delete.
+
+---
+
+## Summary verdict
+- **Core quiz + auth + gamification engine + rich types + modes + admin CRUD/analytics + social (reports/challenges/public profiles/score cards) + profile/progress + PWA/theme/a11y/SEO: implemented and functional.**
+- **Gamification and bookmarks are computed/stored but not surfaced in the UI** (biggest functional gap).
+- **Certificates page exists but is unlinked.**
+- **Ops/security features (audit, maintenance, contests, anti-cheat, backups, email), sandbox, adaptive difficulty, hints, ordering, offline/push: not built** — only documented.
+
+Want me to fix the highest-impact items next — (a) surface XP/level/badges on dashboard+profile and show them on results, (b) add bookmark buttons, (c) link certificates, and (d) make `mode` finishes server-grade so scores can't be forged?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Here's a current, status-tagged list (✅ built / ◐ partial / ○ not built). Grounded in what's actually in the project now.
+
+## Quiz & content
+- ✅ MCQ, multi-select, true/false, short-answer grading
+- ✅ Code snippets + image/video media on questions
+- ✅ Modes: practice, survival, daily (seeded), custom builder, blitz
+- ◐ Instant per-question feedback (study toggle; `check_answer.php` + `modes.php check`) — but CSRF gap on `check_answer` and no active-quiz binding in `modes check`
+- ◐ Question pools/randomization, option shuffling, explanations with media — partial
+- ○ Drag-and-drop ordering, code runner sandbox, fill-in-the-blank, hints-with-XP, adaptive difficulty, per-question timer mode, question versioning/cloning, rich media in explanations
+
+## Gamification
+- ✅ Backend XP/levels/streaks/badges engine + `api/gamification.php` (orphan from UI)
+- ◐ Badges/streaks data exists but **not surfaced** in dashboard/profile/quiz UI
+- ○ XP shop, seasonal/team leaderboards, daily login rewards, streak freeze/recovery, badge rule builder, level-up notifications
+
+## Social & competition
+- ✅ 1v1 challenge links + accept/play runner, public profiles, score cards, question reporting queue (admin)
+- ◐ Bookmarks: API toggle exists but no “bookmark” button on questions/results/profile remove
+- ○ Real-time multiplayer rooms, friend list, live 1v1, public challenge/ratings
+
+## Auth & account security
+- ◐ Login/register/logout, CSRF, sessions, roles; no forgot/reset password, email verification, 2FA, remember-me, session/device management
+- ○ Rate limiting/anti-cheat (tables like `security_events` exist, no logic), breached-password checks, TOTP
+
+## Admin & operations
+- ◐ Admin dashboard, categories/questions/users/analytics/settings, report queue, CSV/JSON question import-export
+- ◐ `admin_audit_log` table exists but no write-logging or viewer
+- ○ Maintenance mode, scheduled contests, question-flag review workflow UI, badges manager, DB backup/restore (JSON/SQL), cleanup utilities, mail/SMTP settings + templates + queue (tables exist), CSV report exports
+
+## Analytics
+- ◐ Basic admin analytics + attempt log + per-question insights
+- ○ Time-series charts (daily/weekly), category comparisons, CSV exports, dashboard metrics
+
+## UX / platform / accessibility
+- ✅ Dark/light toggle (icon, persisted), PWA manifest + service worker, multi-language switcher (EN/NE/HI/ES, limited `data-i18n` coverage), keyboard shortcuts (1–4/Enter), focus/reduced-motion styles, SEO/OG meta, responsive base CSS
+- ◐ Pagination on attempt history only (client-side, capped at 20)
+- ○ Offline caching + sync, web push reminders, full i18n coverage, sound effects, confetti, install prompt, virtualized lists, mobile-optimized admin, admin bulk actions, shortcut help overlay
+
+## Best quick wins (high value/effort)
+1. Surface gamification on dashboard/profile/quiz + add bookmark buttons + link `certificate.php`
+2. Add server-side pagination for history/questions/users
+3. Fix CSRF/active-quiz binding on `check_answer`/`modes check`
+4. Add audit-log writes/viewer + maintenance mode toggle
+5. Then: offline mode, push reminders, adaptive difficulty, code sandbox, ordering questions
+
+Tell me which 2–3 to build and I’ll implement them (or switch to the code agent if you want me to proceed).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Here are the easy-to-implement features, grouped. “S” = small (<1–2h), “M” = medium (half a day+). Most fit the existing PHP/MySQL/vanilla-JS stack; I note DB/schema needs where relevant.
+
+## Quiz experience
+- ☐ Result summary cards (score, accuracy, time, correct/incorrect counts, pass/fail badge) — S/M
+- ☐ Confirm-submit modal (“unanswered = wrong?”) + exit/leave warning — S (leave warning exists)
+- ☐ “Play Again”/retry and “practice missed questions” using bookmarks — S/M
+- ☐ Answer-review “report question” already exists; add bookmark button per review item — S
+- ☐ Shortcuts help overlay (`?`), showing 1–4/Enter — S
+- ☐ Per-question timer option in custom mode (client countdown + server cap) — M
+- ☐ Question/option randomization per attempt — S/M (needs server seeding)
+- ☐ “Not sure” flag/review-before-submit (flag UI exists; add confirm summary) — S
+- ☐ Loading skeletons and consistent empty/loading/error states — S
+- ☐ Pass/fail threshold configurable in settings — S
+
+## Feedback & micro-interactions
+- ☐ Toast notifications for actions (saved, password changed, reported, etc.) — S/M
+- ☐ Confetti on 80%+/100% (canvas or lib, reduced-motion aware) — S/M
+- ☐ Sound effects toggle (WebAudio click/correct/wrong/timer) — S/M
+- ☐ Hover/focus polish and consistent buttons/inputs — S
+- ☐ “Back to top” floating button — S
+- ☐ Custom 404/error pages — S
+
+## Profile / account
+- ☐ Display XP/level/streak/badges on dashboard, profile, and results (backend engine exists) — M
+- ☐ Badge collection grid + unlock tooltips — S/M
+- ☐ Profile: avatar upload/file handling (vs URL), bio char counter, favorite category — S/M
+- ☐ Password change strength/feedback and inline validation — S
+- ☐ Inline form validation + error messages on login/register/profile — S/M
+- ☐ “Recently played” local list (localStorage) — S
+- ☐ Copy invite/share link via clipboard — S
+- ☐ Public profile links from leaderboard/recent attempts — S
+
+## Leaderboard / lists
+- ☐ Category/difficulty filters on leaderboard — S/M
+- ☐ Server-side pagination for history (add COUNT + LIMIT/OFFSET, return total/total_pages) — M
+- ☐ Pagination for admin questions/users/attempts — M
+- ☐ CSV export of leaderboard/attempts/users — M
+- ☐ Empty states and row links for leaderboard/attempts — S
+
+## Admin / operations (easy ones)
+- ☐ Audit logging wrapper around existing admin mutations + simple viewer — M (tables exist)
+- ☐ Maintenance mode toggle (middleware guard + bypass for admins) — M
+- ☐ Confirm dialogs for destructive actions (delete/suspend/reset) — S
+- ☐ Toast/success feedback after admin actions — S
+- ☐ Bulk actions (delete many questions/users) with confirmation — M
+- ☐ Search debounce/refine existing admin searches — S
+- ☐ Quick “clear filters/reset table” helpers — S
+
+## Platform / a11y / UX
+- ☐ Full keyboard shortcuts + help modal (1–4, Enter, Esc, ? ) — S/M (1–4/Enter exist)
+- ☐ ARIA live regions for score/timer; skip link re-add (was removed) — S
+- ☐ Focus management for modals; trap focus — S/M
+- ☐ Responsive/admin mobile pass — M
+- ☐ Language: apply `data-i18n` to more labels (nav, dashboard, quiz, results) — S/M (repetitive)
+- ☐ System theme default (`prefers-color-scheme`) when no saved choice — S
+- ☐ Offline install prompt / PWA icon PNGs (manifest currently SVG) — S/M
+- ☐ Favicon and per-page SEO/OG meta — S
+- ☐ Form `autocomplete`/`inputmode`/`type` improvements — S
+- ☐ Image lazy-loading + WebP/responsive images — S/M
+
+## Low-effort but higher-impact (shortlist)
+1. Surface gamification + badge grid on dashboard/profile/results (engine ready)
+2. Bookmark buttons on questions/results + remove on profile list
+3. Link certificate from results/history (guard ≥80%)
+4. Result summary cards + pass/fail + confetti/sound toggles
+5. Server-side history pagination
+6. Toast notifications + confirm dialogs + inline validation
+7. Shortcuts help overlay + skip link + aria-live
+
+Want me to start with the shortlist (easiest highest-impact first)?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Scanned the codebase (excluding `.kilo/worktrees`). Confirmed **not implemented** below; a few are only partial (listed separately).
+
+## Not implemented
+
+**Quiz experience**
+- Per-question timer option in custom mode (client countdown + server cap)
+- Question/option randomization per attempt (needs server seeding)
+- Pass/fail threshold configurable in settings (badge exists; threshold is hardcoded)
+- Shortcuts help overlay triggered by `?` (A–D/Enter keys exist, no help modal)
+- “Practice missed questions” using bookmarks (only marketing copy in `profile.php`/`i18n.js`; no logic)
+
+**Feedback & micro-interactions**
+- Confetti on 80%+/100% (reduced-motion aware)
+- Custom 404/error pages (none exist)
+
+**Profile / account**
+- XP/level/streak/badges displayed on dashboard, profile, results (backend engine only)
+- Badge collection grid + unlock tooltips
+- Avatar file upload (URL only) and bio character counter (favorite category exists)
+- Password-change strength meter/feedback (inline validation exists)
+- Public-profile links from leaderboard/recent attempts (`public-profile.php` exists, but no links)
+- Dedicated clipboard “copy invite/share link” for profile/invite (certificate share-text copy and score-card share exist)
+
+**Leaderboard / lists**
+- Server-side pagination for history (dashboard paginates client-side; no COUNT/total/offset)
+- Pagination for admin questions/users/attempts (none)
+- CSV export of leaderboard/attempts/users (only admin questions CSV/JSON export exists)
+- Row links on leaderboard/attempts rows (empty states exist)
+
+**Admin / operations**
+- Audit logging wrapper + viewer (tables exist, not wired)
+- Maintenance mode toggle (middleware + admin bypass)
+- Bulk actions (delete many questions/users) with confirmation
+- Quick “clear filters/reset table” helpers (none)
+
+**Platform / a11y / UX**
+- Full keyboard-shortcuts help modal (`?`) — overlay missing (keys exist)
+- Skip-link element re-add (only a listener exists, no `.skip-link` element) and focus trap/management (aria-live exists on timer/feedback only)
+- System theme default via `prefers-color-scheme` (no saved choice)
+- PWA install prompt (`beforeinstallprompt`) — manifest/PNG icons exist
+- Form `inputmode`/type improvements (autocomplete present on auth only)
+- Image WebP/responsive (only quiz question images use `loading="lazy"`)
+
+## Shortlist status
+- **Done:** bookmarks on results + profile remove (just added); toast/confirm/inline validation (item 6); result summary cards + pass/fail badge.
+- **Gaps:** item 1 (gamification/badges UI), item 3 (certificate link from results/history), item 4 confetti, item 5 (server history pagination), item 7 help overlay + skip link element.
+
+## Partial / quick verify (not clearly missing)
+- Hover/focus polish and consistent button/input states (CSS present, not audited)
+- Responsive/admin mobile pass
+- Search debounce/refine of admin searches
+- Sound-effects toggle (effects exist; toggle presence unverified)
+- Admin toast/success feedback (admin may still use alerts)
+- `data-i18n` coverage beyond current labels
+- Consistent empty/loading/error states beyond dashboard skeletons
+- Per-page dynamic OG meta (global favicon/OG present in `header.php`)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Here’s a comprehensive add-on roadmap for the Quiz app (PHP 8 + MySQL/MariaDB + vanilla JS + PDO). Effort: **S** <1–2h, **M** half-day+, **L** multi-day. “How” notes the schema/endpoint/JS impact; use the existing idempotent `full_migration.sql` pattern.
+
+## 1. Quiz & attempt experience
+1. **Server-seeded randomization** — shuffle question and option order per attempt with a stored seed so review/replay matches. *M*: `attempt_seed`, deterministic shuffle in `submit`/`modes`, store option order.
+2. **Per-question timer (custom mode)** — client countdown plus server-side cap/validate on submit; store seconds per answer. *M*: `answers.seconds_ms`, enforce in `api/modes.php` `check`/finish.
+3. **Question pools / sets** — serve N of M per category with “new set” and stable seed. *M*: selection query + seed.
+4. **Adaptive difficulty** — next question escalates/drops based on correctness in practice/survival. *M*: selection logic using `questions.difficulty`.
+5. **Hints / 50-50 / skip with penalty** — configurable per mode, track usage, adjust score. *M*: `attempt_hints`, settings.
+6. **Pause/resume + autosave** — save answers locally and server-side, resume on return. *M/L*: draft attempts/upsert answers.
+7. **Exam/strict mode** — no feedback until submit, flag-only, fixed count/time. *S*.
+8. **Custom paper builder** — pick categories, difficulties, counts, order, time. *M* (extend custom mode).
+9. **Section-based quizzes** — e.g., 20 HTML + 10 CSS in one attempt. *M*.
+10. **Explanations/references on every question** — content requirement; show in review. *S/M* (content).
+11. **More question types** — matching, ordering, fill-in-blank, hotspot, rating beyond current MCQ/multi/true-false/short-answer. *M/L* each (grading + UI).
+12. **Rich media** — audio/video/math/code in questions with validation and fallback. *M* (extend `rich-question.js`).
+13. **Read-aloud/TTS** — question/options narration for accessibility. *S/M* (Web Speech API).
+14. **Timer/progress aria-live** — announce score/time changes without spam. *S*.
+15. **Anti-cheat heuristics** — tab visibility, impossible speeds, duplicate submits; log flags (non-punitive). *M* (extend flagging).
+
+## 2. Results, feedback & motivation
+16. **Richer result summary** — correct/incorrect, time, accuracy, per-category breakdown, pass/fail, percentile/average comparison. *M* (cards partly exist).
+17. **Detailed review** — per-question time, flag, bookmark (done), report (done), explanation. *M*.
+18. **“Practice missed” (real)** — collect missed IDs, build a focused retry, mark resolved. *M*: quiz-from-ids flow.
+19. **Retry / new set** — replay same quiz and start a fresh randomized set. *S* (ensure seed changes).
+20. **Share results** — Web Share API + clipboard link + image card (card exists) + shareable result URL/token. *M*.
+21. **Certificate gating & linking** — require ≥80%, link from results/history, unique ID/verify page, print/PDF. *M* (`certificate.php` exists but orphaned).
+22. **Confetti** on thresholds, reduced-motion aware. *S*.
+23. **Sound effects + toggle** — click/correct/wrong/timer via WebAudio, persisted setting. *M* (effects exist; toggle/persistence to confirm).
+24. **Streaks, daily rewards, weekly quests** — *M/L*: `user_streaks`, `quests`, notifications.
+25. **XP/levels/badges UI** — surface the existing engine on dashboard/profile/results with progress and unlock toasts. *M*.
+26. **Badge catalog + grid + tooltips + progress** — *M/L*: `badges`, criteria, unlock logic.
+27. **XP/points leaderboards** with periods (weekly/monthly/all-time). *M*.
+28. **Personalized recommendations** — weak categories, next topics, suggested quizzes. *M*.
+29. **Extended stats** — accuracy/time trends, totals, per-category mastery (trend chart exists). *M*.
+30. **Print/PDF/email results** — print CSS; SMTP + PDF lib if available. *M*.
+
+## 3. Account, profile & security
+31. **Avatar upload** — validate type/size, resize (GD), store safely, keep URL fallback. *M*: `$_FILES`, upload validation.
+32. **Profile polish** — bio counter, location/website/pronouns, avatar crop. *S*.
+33. **Password strength meter** + guidance (optional breached-password check). *S*.
+34. **Email verification + password reset** via SMTP tokens. *M/L*: tokens, expiry, mailer.
+35. **Two-factor auth (TOTP)** + backup codes. *M/L*.
+36. **OAuth login** (Google/GitHub) with account linking. *M*.
+37. **Session management** — active sessions, revoke, idle timeout, “remember me”. *M*.
+38. **Account deletion + data export** (GDPR/privacy). *M*: export JSON/CSV, cascade, confirm.
+39. **Profile visibility controls** — public/private, show in leaderboard, hide email. *S/M*.
+40. **Follows/friends + activity feed** — *L*: `follows`, feed.
+41. **Enrich public profile** — stats, badges, recent, ranking (page exists). *M*.
+42. **Notifications** in-app/email/push for challenges, ranks, streaks, badges. *M/L*: `notifications`, preferences, web push.
+
+## 4. Leaderboards, lists & export
+43. **Server-side history pagination** — COUNT + LIMIT/OFFSET, return total/total_pages; update JS. *M* (current is client-side).
+44. **Admin pagination** for questions/users/attempts with filters preserved. *M*.
+45. **CSV/Excel export** for leaderboard, attempts, users (with filters/date). *M*: streaming `fputcsv`, escaping, admin auth.
+46. **Leaderboard filters** — category, difficulty, period, country/region (if collected). *M*: indexes/SQL branches.
+47. **Leaderboard row links** to public profiles + user search + better empty states. *S* (links missing).
+48. **Attempt history** with filters (date/mode/category), pagination, row links/details. *M*.
+49. **Percentile/rank badges** per user. *S*.
+50. **Backups/restore** and scheduled backups. *M/L*: dump/restore, cron if available.
+51. **Saved filter views / column visibility** in tables. *S*.
+
+## 5. Social & multiplayer
+52. **1v1 challenges** (page exists) — rooms/live state, scoring, rematch, expiry; polling before WebSockets. *L*.
+53. **Tournaments/contests** — bracket or leaderboard-based, scheduled, entries, badges. *L*.
+54. **Seasons/leagues** with promotion/relegation. *L*.
+55. **Invites** via link/email/codes. *M*: `invites`, share links.
+56. **Cooperative/team quizzes** and group leaderboards. *M/L*.
+57. **Quiz ratings/reviews/comments** if quizzes are public. *M* (reports exist).
+58. **Activity feed** of friends’ plays/achievements. *L*.
+59. **Hosted/live quiz with spectating** and live leaderboard. *L*.
+
+## 6. Admin, operations & security
+60. **Audit logging wrapper + viewer** — log admin mutations, search/filter/export. *M* (tables reportedly exist; wire them).
+61. **Maintenance mode** — guard, admin bypass, banner, API handling. *M*.
+62. **Bulk actions** — delete/suspend/restore/export with selection + confirm + role checks. *M/L*: batch endpoint + transaction.
+63. **Granular roles/permissions** (admin/moderator/viewer) enforced server-side. *L*.
+64. **Question versioning/drafts/publish schedule**, duplicate detection, validation (answers/options). *M/L*.
+65. **Import dry-run/preview/errors/dedupe** for CSV/JSON. *M*.
+66. **Search debounce/refinement + saved filters + reset helpers** in admin. *S*.
+67. **Rate limiting/lockout** on login/register/reset/API; optional CAPTCHA. *M*.
+68. **Email/SMS notifications + templates + preferences** (SMTP/PHPMailer; cron/queue). *M*.
+69. **Monitoring/health/error logging + backups/restore.** *M/L*.
+70. **Feature flags/announcements** banner. *S/M*.
+71. **Custom 404/500 pages** + centralized error handling. *S*.
+72. **Per-page SEO/OG meta, sitemap, robots, structured data.** *S*.
+73. **Security hardening** — CSP/secure cookies/HSTS, upload validation, dependency/security audit. *M*.
+
+## 7. Accessibility, UX, i18n, PWA
+74. **Shortcuts help modal (`?`) + focus trap/management + real skip-link element** (keys exist; modal/skip element missing). *S/M*.
+75. **ARIA live for score/results** (timer/feedback partly exist), reduced motion, contrast, font scaling. *S*.
+76. **System theme default** via `prefers-color-scheme` when no saved choice. *S*.
+77. **PWA install prompt + offline quiz caching + push**; maskable icons. *M/L* (manifest/icons exist).
+78. **Offline mode** — cache content, queue submissions, sync on reconnect. *L*: IndexedDB/Cache + queue.
+79. **i18n expansion** — more languages, `data-i18n` on more labels, RTL, locale formatting/pluralization. *M/L*.
+80. **Form polish** — `inputmode`/`type`/`autocomplete` everywhere, numeric keypads, inline errors. *S* (partial).
+81. **Image optimization** — lazy/WebP/responsive `srcset`/fallback. *S/M*.
+82. **Responsive/admin mobile pass** — touch targets, nav drawer, tables. *M/L*.
+83. **Consistent loading/empty/error states** — skeletons (dashboard exists), retry actions. *S/M*.
+84. **Command palette / quick actions** — fuzzy page/action search + keyboard. *S/M*.
+85. **Full-text search** across questions/quizzes with filters. *M*: MySQL FULLTEXT + indexes.
+
+## 8. Content & question authoring
+86. **Rich question editor** — media, code, math, multiple correct answers, preview. *M* (extend `rich-question.js`).
+87. **Question banks/templates/reuse**, tags, categories. *M*: `tags`, templates.
+88. **Question analytics** — difficulty, discrimination, skip rate, item analysis. *M/L*.
+89. **Exam blueprints** — exact counts per difficulty/category. *M*.
+90. **Localized content** — per-question translations. *L*: `question_translations`.
+91. **Media moderation/rights** for uploads. *S/M*.
+
+## 9. Technical, analytics & ops
+92. **Query/index optimization + caching** (file/APCu; no Redis on shared hosting) for hot reads. *M*.
+93. **Automated tests** — PHPUnit/Pest for API/logic, Vitest/Jest for JS, smoke/CI. *M/L*.
+94. **API versioning/contract tests/OpenAPI** docs. *M*.
+95. **Observability** — structured logs, error tracking, metrics, audit. *M*.
+96. **Deployment/ops** — env config, migration runner, backups, Docker if feasible. *M*.
+97. **Performance** — defer/code-split, asset optimization, caching headers, SW improvements. *M*.
+98. **Product analytics** — funnels/engagement, privacy-aware. *M*.
+99. **A/B testing** for UI/copy. *L*.
+100. **Accessibility audit + WCAG remediation** pass. *M*.
+
+## Suggested build order
+- **Phase 1 (quick wins, high impact):** server-seeded randomization, real “practice missed,” richer summary + percentile, shortcut help modal + skip link/focus trap, system theme, sound/confetti toggles, 404 page, admin bulk actions + audit viewer, maintenance mode, server history pagination, CSV exports (attempts/users/leaderboard).
+- **Phase 2 (engagement):** XP/levels/badges UI, streaks/quests, certificate gating + links, share results (Web Share/link), avatar upload, password strength/reset/2FA, leaderboard filters + row links, admin pagination, rate limiting.
+- **Phase 3 (social/scale):** challenges/tournaments/seasons, notifications/push, OAuth/2FA/session management, data export/delete, offline/PWA enhancements, question types/blueprints, analytics/tests/CI.
+
+## Schema/migration notes
+- Add new tables/columns idempotently; `ADD COLUMN IF NOT EXISTS` is MariaDB-only (safe on InfinityFree MariaDB, not MySQL).
+- Likely new tables: `user_xp`/`xp_ledger`, `badges`/`user_badges`, `user_streaks`, `quests`/`user_quests`, `certificates`, `notifications`, `audit_log` (if absent), `invites`, `followers`, ` tournaments`/`entries`, `question_tags`, `result_shares`, `rate_limits`, `sessions`.
+- Store attempt seeds and per-answer timings for reproducible review and anti-cheat.
+- Index foreign keys and frequent leaderboard filters (`attempts.user_id`, `answers.question_id`, `questions.difficulty/category_id`).
+
+## Hosting caveats (InfinityFree)
+- No Redis/ long-running workers: use DB-backed queues/cron (if available) or admin-triggered jobs.
+- `mail()` is unreliable; use SMTP (PHPMailer) for verification/reset/notifications.
+- Uploads need strict validation and storage outside sensitive webroots; image resize via GD/Imagick if available.
+- Keep backups and monitor disk/MySQL limits; avoid heavy real-time (prefer polling).

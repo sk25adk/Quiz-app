@@ -40,7 +40,7 @@ if ($method === 'GET') {
     $trend = $t->fetchAll();
 
     // bookmarks
-    $b = $pdo->prepare('SELECT q.id, q.question_text, q.difficulty, c.name AS category_name FROM question_bookmarks b JOIN questions q ON q.id = b.question_id JOIN categories c ON c.id = q.category_id WHERE b.user_id = :uid ORDER BY b.created_at DESC');
+    $b = $pdo->prepare('SELECT q.id, q.id AS question_id, q.question_text, q.difficulty, c.name AS category_name FROM question_bookmarks b JOIN questions q ON q.id = b.question_id JOIN categories c ON c.id = q.category_id WHERE b.user_id = :uid ORDER BY b.created_at DESC');
     $b->execute([':uid' => $user['id']]);
     $bookmarks = $b->fetchAll();
 
@@ -56,11 +56,25 @@ if ($method === 'POST') {
     $action = isset($input['action']) ? (string)$input['action'] : '';
 
     if ($action === 'save_profile') {
+        $dn = trim((string)($input['display_name'] ?? ''));
+        $bio = trim((string)($input['bio'] ?? ''));
+        $av = trim((string)($input['avatar_url'] ?? ''));
+
+        if (mb_strlen($dn) > 60) {
+            jsonResponse(['success' => false, 'error' => 'Display name must be 60 characters or fewer.'], 400);
+        }
+        if (mb_strlen($bio) > 300) {
+            jsonResponse(['success' => false, 'error' => 'Bio must be 300 characters or fewer.'], 400);
+        }
+        if ($av !== '' && !filter_var($av, FILTER_VALIDATE_URL)) {
+            jsonResponse(['success' => false, 'error' => 'Avatar URL must be a valid http(s) URL.'], 400);
+        }
+
         $upd = $pdo->prepare('UPDATE users SET display_name = :dn, bio = :bio, avatar_url = :av, favorite_category_id = :fav WHERE id = :id');
         $upd->execute([
-            ':dn' => isset($input['display_name']) ? trim((string)$input['display_name']) : null,
-            ':bio' => isset($input['bio']) ? trim((string)$input['bio']) : null,
-            ':av' => isset($input['avatar_url']) ? trim((string)$input['avatar_url']) : null,
+            ':dn' => $dn !== '' ? $dn : null,
+            ':bio' => $bio !== '' ? $bio : null,
+            ':av' => $av !== '' ? $av : null,
             ':fav' => !empty($input['favorite_category_id']) ? (int)$input['favorite_category_id'] : null,
             ':id' => $user['id'],
         ]);
@@ -70,8 +84,14 @@ if ($method === 'POST') {
     if ($action === 'change_password') {
         $cur = (string)($input['current_password'] ?? '');
         $new = (string)($input['new_password'] ?? '');
+        if ($cur === '') {
+            jsonResponse(['success' => false, 'error' => 'Enter your current password.'], 400);
+        }
         if (strlen($new) < 6) {
             jsonResponse(['success' => false, 'error' => 'Password must be at least 6 characters.'], 400);
+        }
+        if ($new === $cur) {
+            jsonResponse(['success' => false, 'error' => 'New password must differ from the current one.'], 400);
         }
         $s = $pdo->prepare('SELECT password_hash FROM users WHERE id = :id');
         $s->execute([':id' => $user['id']]);

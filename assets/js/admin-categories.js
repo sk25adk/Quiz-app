@@ -37,6 +37,7 @@
     }
 
     function showPageAlert(msg, type) {
+        if (window.showToast) { window.showToast(msg, type); return; }
         pageAlert.textContent = msg;
         pageAlert.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     }
@@ -181,18 +182,24 @@
             if (cat.question_count > 0 || cat.attempts_count > 0) {
                 warning += '\n\nThis will also delete ' + cat.question_count + ' question(s) and ' + cat.attempts_count + ' past attempt(s). Consider disabling it instead.';
             }
-            if (!window.confirm(warning)) return;
-
-            btn.disabled = true;
-            QuizAPI.post('../api/admin/categories.php', { action: 'delete', id: id })
-                .then(function () {
-                    showPageAlert('Category "' + cat.name + '" deleted.', 'success');
-                    loadCategories();
-                })
-                .catch(function (err) {
-                    showPageAlert(err.message, 'error');
-                    btn.disabled = false;
-                });
+            window.confirmAction({
+                title: 'Delete category',
+                message: warning,
+                confirmText: 'Delete category',
+                danger: true
+            }).then(function (ok) {
+                if (!ok) return;
+                btn.disabled = true;
+                QuizAPI.post('../api/admin/categories.php', { action: 'delete', id: id })
+                    .then(function () {
+                        showPageAlert('Category "' + cat.name + '" deleted.', 'success');
+                        loadCategories();
+                    })
+                    .catch(function (err) {
+                        showPageAlert(err.message, 'error');
+                        btn.disabled = false;
+                    });
+            });
         }
     });
 

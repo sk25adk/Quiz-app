@@ -20,12 +20,30 @@ try {
         $reason = (string)($input['reason'] ?? '');
         $comment = isset($input['comment']) ? trim((string)$input['comment']) : '';
         $reasons = ['wrong_answer', 'typo', 'duplicate', 'broken_media', 'other'];
+        // Normalize free-form input (spaces/hyphens/dots -> underscore, lowercase).
+        $reason = trim(strtolower(str_replace([' ', '-', '.', '_'], '_', $reason)));
+        $aliases = [
+            'incorrect_answer' => 'wrong_answer',
+            'incorrect' => 'wrong_answer',
+            'answer_wrong' => 'wrong_answer',
+            'wrong' => 'wrong_answer',
+            'formatting' => 'typo',
+            'typo_formatting' => 'typo',
+            'media' => 'broken_media',
+            'media_broken' => 'broken_media',
+            'duplicate_question' => 'duplicate',
+        ];
+        if (isset($aliases[$reason])) {
+            $reason = $aliases[$reason];
+        }
         if ($qid <= 0 || !in_array($reason, $reasons, true)) {
             jsonResponse(['success' => false, 'error' => 'Invalid report data.'], 400);
         }
         $stmt = $pdo->prepare('INSERT IGNORE INTO question_reports (question_id, user_id, reason, comment) VALUES (:q, :u, :r, :c)');
         $stmt->execute([':q' => $qid, ':u' => $user['id'], ':r' => $reason, ':c' => $comment !== '' ? $comment : null]);
-        $pdo->prepare('UPDATE questions SET report_count = report_count + 1 WHERE id = :q')->execute([':q' => $qid]);
+        if ($stmt->rowCount() === 1) {
+            $pdo->prepare('UPDATE questions SET report_count = report_count + 1 WHERE id = :q')->execute([':q' => $qid]);
+        }
         jsonResponse(['success' => true]);
     }
 

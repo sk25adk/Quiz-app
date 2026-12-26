@@ -8,11 +8,40 @@ if (!getAppSetting('leaderboard_visible', true) && !isAdmin()) {
 }
 
 $slug = isset($_GET['category']) ? trim(strtolower((string)$_GET['category'])) : 'all';
+    $diff = isset($_GET['difficulty']) ? strtolower(trim((string)$_GET['difficulty'])) : 'all';
+    $allowedDiffs = ['easy', 'medium', 'hard'];
+    if (!in_array($diff, $allowedDiffs, true)) $diff = 'all';
 
 try {
     $pdo = getDB();
 
-    if ($slug !== '' && $slug !== 'all') {
+    if ($diff !== 'all') {
+        $params = [':diff' => $diff];
+        $catSql = '';
+        if ($slug !== '' && $slug !== 'all') {
+            $catSql = ' AND c.slug = :cat';
+            $params[':cat'] = $slug;
+        }
+        $stmt = $pdo->prepare("
+            SELECT
+                u.username,
+                COALESCE(c.name, 'All Categories') AS category_name,
+                COALESCE(c.slug, 'all') AS category_slug,
+                ROUND(100.0 * SUM(CASE WHEN qa.is_correct = 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS best_percentage,
+                COUNT(DISTINCT a.id) AS attempts,
+                AVG(a.time_taken_seconds) AS fastest_time
+            FROM quiz_attempt_answers qa
+            INNER JOIN quiz_attempts a ON a.id = qa.attempt_id
+            INNER JOIN users u ON u.id = a.user_id
+            INNER JOIN questions q ON q.id = qa.question_id
+            LEFT JOIN categories c ON c.id = a.category_id
+            WHERE q.difficulty = :diff" . $catSql . "
+            GROUP BY u.id, c.id
+            ORDER BY best_percentage DESC, attempts DESC
+            LIMIT 25
+        ");
+        $stmt->execute($params);
+    } elseif ($slug !== '' && $slug !== 'all') {
         $stmt = $pdo->prepare('
             SELECT
                 u.username,
@@ -62,9 +91,10 @@ try {
     }
 
     jsonResponse([
-        'success'  => true,
-        'category' => $slug,
-        'entries'  => $entries,
+        'success'    => true,
+        'category'   => $slug,
+        'difficulty' => $diff,
+        'entries'    => $entries,
     ]);
 } catch (PDOException $e) {
     jsonResponse(['success' => false, 'error' => 'Could not load leaderboard.'], 500);

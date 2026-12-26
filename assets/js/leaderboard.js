@@ -1,5 +1,6 @@
 (function () {
     var filter = document.getElementById('leaderboardFilter');
+    var diffFilter = document.getElementById('leaderboardDiff');
     var tbody = document.getElementById('leaderboardBody');
     if (!tbody) return;
 
@@ -18,14 +19,31 @@
             });
     }
 
-    function loadLeaderboard(slug) {
+    var LOAD_TIMEOUT = 12000;
+
+    function loadLeaderboard(category, difficulty) {
         tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Loading leaderboard…</td></tr>';
 
-        QuizAPI.get('api/leaderboard.php?category=' + encodeURIComponent(slug || 'all'))
+        var params = 'category=' + encodeURIComponent(category || 'all') +
+            '&difficulty=' + encodeURIComponent(difficulty || 'all');
+
+        var settled = false;
+        var timer = setTimeout(function () {
+            if (settled) return;
+            settled = true;
+            tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Taking longer than expected. <button type="button" class="btn btn-ghost btn-sm" id="lbRetry">Retry</button></td></tr>';
+            var retry = document.getElementById('lbRetry');
+            if (retry) retry.addEventListener('click', function () { loadLeaderboard(category, difficulty); });
+        }, LOAD_TIMEOUT);
+
+        QuizAPI.get('api/leaderboard.php?' + params)
             .then(function (res) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
                 var rows = res.entries || [];
                 if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No scores recorded yet. Be the first to play!</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No scores recorded yet for this filter. Be the first to play!</td></tr>';
                     return;
                 }
 
@@ -45,14 +63,19 @@
                 }).join('');
             })
             .catch(function (err) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
                 tbody.innerHTML = '<tr><td colspan="6" class="table-empty">' + QuizAPI.escapeHtml(err.message) + '</td></tr>';
             });
     }
 
-    filter.addEventListener('change', function () {
-        loadLeaderboard(filter.value);
-    });
+    function reload() {
+        loadLeaderboard(filter.value, diffFilter ? diffFilter.value : 'all');
+    }
+
+    filter.addEventListener('change', reload);
+    if (diffFilter) diffFilter.addEventListener('change', reload);
 
     loadCategories();
-    loadLeaderboard('all');
-})();
+    loadLeaderboard('all', 'all');

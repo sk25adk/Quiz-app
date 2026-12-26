@@ -18,7 +18,7 @@ $titles = [
 
 $pageTitle = $titles[$mode] . ' — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/modes.js'];
+$pageScripts = ['assets/js/modes.js?v=6'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 

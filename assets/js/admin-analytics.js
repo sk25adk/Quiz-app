@@ -24,6 +24,7 @@
     var searchTimer = null;
 
     function showAlert(msg, type) {
+        if (window.showToast) { window.showToast(msg, type); return; }
         alertBox.textContent = msg;
         alertBox.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     }
@@ -215,19 +216,24 @@
 
         if (action === 'delete') {
             var username = btn.getAttribute('data-user') || 'this user';
-            if (!window.confirm('Remove attempt #' + id + ' by "' + username + '" from the leaderboard and history?')) {
-                return;
-            }
-            btn.disabled = true;
-            QuizAPI.post('../api/admin/analytics.php', { action: 'delete_attempt', id: id })
-                .then(function () {
-                    showAlert('Attempt #' + id + ' removed from the leaderboard.', 'success');
-                    loadAttempts();
-                })
-                .catch(function (err) {
-                    showAlert(err.message, 'error');
-                    btn.disabled = false;
-                });
+            window.confirmAction({
+                title: 'Remove attempt',
+                message: 'Remove attempt #' + id + ' by "' + username + '" from the leaderboard and history? This cannot be undone.',
+                confirmText: 'Remove attempt',
+                danger: true
+            }).then(function (ok) {
+                if (!ok) return;
+                btn.disabled = true;
+                QuizAPI.post('../api/admin/analytics.php', { action: 'delete_attempt', id: id })
+                    .then(function () {
+                        showAlert('Attempt #' + id + ' removed from the leaderboard.', 'success');
+                        loadAttempts();
+                    })
+                    .catch(function (err) {
+                        showAlert(err.message, 'error');
+                        btn.disabled = false;
+                    });
+            });
         }
     });
 

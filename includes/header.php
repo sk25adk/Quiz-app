@@ -16,6 +16,22 @@ $currentUser = getCurrentUser();
 $csrfToken = getCsrfToken();
 require_once __DIR__ . '/../config/settings.php';
 $siteSettings = getAppSettings();
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+$absBase = rtrim(str_replace(' ', '%20', $isHttps . '://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
+$pageDescriptions = [
+    'home' => 'QuizVerse — interactive quizzes for HTML, CSS, JavaScript, PHP and MySQL with gamified learning and leaderboards.',
+    'dashboard' => 'Your QuizVerse dashboard: pick a category or game mode, track stats, and continue where you left off.',
+    'leaderboard' => 'Compete on the QuizVerse leaderboard — top players by accuracy, speed and attempts across categories.',
+    'quiz' => 'Take a QuizVerse quiz and get instant results, answer review and explanations.',
+    'modes' => 'Try QuizVerse game modes: Practice, Survival, Daily Challenge, Custom Builder and Timed Blitz.',
+    'profile' => 'Your QuizVerse profile: avatar, display name, bio, favorite category, mastery and bookmarks.',
+    'public-profile' => 'View this player QuizVerse profile, stats, top scores and badges.',
+    'login' => 'Log in to your QuizVerse account to continue playing and tracking progress.',
+    'register' => 'Create a free QuizVerse account to start playing, tracking progress and competing.',
+    'challenge' => 'Accept a QuizVerse 1v1 challenge and try to beat the sender\'s score.',
+    'certificate' => 'Your QuizVerse certificate of completion.',
+];
+$description = $siteDescription ?? ($pageDescriptions[$activePage] ?? 'QuizVerse — interactive web development quizzes with leaderboards and gamified learning.');
 $showLeaderboardNav = $siteSettings['leaderboard_visible'] || isAdmin();
 $showAnnouncement = $siteSettings['announcement_enabled']
     && trim($siteSettings['announcement_text']) !== ''
@@ -27,10 +43,10 @@ $showAnnouncement = $siteSettings['announcement_enabled']
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= e($csrfToken) ?>">
-    <meta name="description" content="<?= e($siteDescription ?? 'QuizVerse — interactive quizzes for HTML, CSS, JavaScript, PHP and MySQL with gamified learning and leaderboards.') ?>">
+    <meta name="description" content="<?= e($description) ?>">
     <meta property="og:type" content="website">
     <meta property="og:title" content="<?= e($pageTitle) ?>">
-    <meta property="og:description" content="<?= e($siteDescription ?? 'Interactive web development quizzes with leaderboards and gamification.') ?>">
+    <meta property="og:description" content="<?= e($description) ?>">
     <meta property="og:site_name" content="QuizVerse">
     <meta property="og:url" content="<?= e(isset($pageUrl) ? $pageUrl : (isset($_SERVER['HTTPS']) ? 'https://' : 'http://') . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI']) ?>">
     <meta name="twitter:card" content="summary_large_image">
@@ -38,11 +54,18 @@ $showAnnouncement = $siteSettings['announcement_enabled']
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e($basePath) ?>assets/css/style.css?v=3">
+    <link rel="stylesheet" href="<?= e($basePath) ?>assets/css/style.css?v=5">
 <link rel="manifest" href="<?= e($basePath) ?>manifest.json">
 <meta name="theme-color" content="#6366f1">
+<link rel="icon" href="<?= e($absBase . 'assets/icons/icon.svg') ?>" type="image/svg+xml">
+<link rel="icon" href="<?= e($absBase . 'assets/icons/icon-192.png') ?>" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="<?= e($absBase . 'assets/icons/apple-touch-icon.png') ?>">
+<meta property="og:image" content="<?= e($absBase . 'assets/icons/og-image.png') ?>">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:image" content="<?= e($absBase . 'assets/icons/og-image.png') ?>">
 <script>
-(function(){try{var t=localStorage.getItem('qv_theme');if(t==='light')document.documentElement.classList.add('theme-light');}catch(e){}})();
+(function(){try{var t=localStorage.getItem('theme')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();
 if('serviceWorker' in navigator){navigator.serviceWorker.register('<?= e($basePath) ?>sw.js').catch(function(){});}
 </script>
 </head>
@@ -78,7 +101,14 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('<?= e($basePa
                         <span class="avatar"><?= e(strtoupper(substr($currentUser['username'], 0, 1))) ?></span>
                         <?= e($currentUser['username']) ?>
                     </span>
-                    <button class="btn btn-ghost btn-sm" id="themeToggle" type="button">Theme</button>
+                    <button class="btn btn-ghost btn-sm theme-toggle" id="themeToggle" type="button" title="Toggle light/dark theme" aria-label="Color theme" aria-pressed="false">
+                        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    </button>
+                    <button class="btn btn-ghost btn-sm sound-toggle" id="soundToggle" type="button" title="Toggle sound effects" aria-label="Mute sound effects" aria-pressed="true">
+                        <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+                        <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+                    </button>
                 <select id="languageSelect" class="select-control language-select" aria-label="Language">
                     <option value="en">English</option>
                     <option value="ne">नेपाली</option>

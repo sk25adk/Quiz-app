@@ -34,21 +34,25 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="form-group">
                     <label for="username">Username</label>
                     <input type="text" id="username" name="username" placeholder="3-30 letters, numbers, or _" required autocomplete="username">
+                    <div class="field-error hidden" id="err-username" role="alert"></div>
                 </div>
 
                 <div class="form-group">
                     <label for="email">Email Address</label>
                     <input type="email" id="email" name="email" placeholder="you@example.com" required autocomplete="email">
+                    <div class="field-error hidden" id="err-email" role="alert"></div>
                 </div>
 
                 <div class="form-group">
                     <label for="password">Password</label>
                     <input type="password" id="password" name="password" placeholder="At least 6 characters" required autocomplete="new-password">
+                    <div class="field-error hidden" id="err-password" role="alert"></div>
                 </div>
 
                 <div class="form-group">
                     <label for="confirm_password">Confirm Password</label>
                     <input type="password" id="confirm_password" name="confirm_password" placeholder="Re-enter your password" required autocomplete="new-password">
+                    <div class="field-error hidden" id="err-confirm_password" role="alert"></div>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block" id="registerBtn">Create Account</button>

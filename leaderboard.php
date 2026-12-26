@@ -3,7 +3,7 @@ require_once __DIR__ . '/config/auth.php';
 
 $pageTitle = 'Leaderboard — QuizVerse';
 $activePage = 'leaderboard';
-$pageScripts = ['assets/js/leaderboard.js'];
+$pageScripts = ['assets/js/leaderboard.js?v=6'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -13,12 +13,19 @@ require_once __DIR__ . '/includes/header.php';
             <div>
                 <span class="pill">Top Players</span>
                 <h1>Global Leaderboard</h1>
-                <p>Filter by category to see who holds the highest accuracy and fastest time.</p>
+                <p>Filter by category and difficulty to see who holds the highest accuracy and fastest time.</p>
             </div>
             <div class="difficulty-picker">
                 <label for="leaderboardFilter">Category</label>
                 <select id="leaderboardFilter" class="select-control">
                     <option value="all">All Categories (Avg)</option>
+                </select>
+                <label for="leaderboardDiff">Difficulty</label>
+                <select id="leaderboardDiff" class="select-control">
+                    <option value="all">All Difficulties</option>
+                    <option value="easy">Easy</option>
+                    <option value="medium">Medium</option>
+                    <option value="hard">Hard</option>
                 </select>
             </div>
         </div>

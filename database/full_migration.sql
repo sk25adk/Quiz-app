@@ -1,0 +1,207 @@
+-- ============================================================
+-- QuizVerse — Full Idempotent Migration (safe to re-run)
+--
+-- Applies/repairs every table and column used by the app.
+-- Compatible with MariaDB 10.3+ / MySQL 8 (uses IF NOT EXISTS guards).
+-- Import via phpMyAdmin or run:  mysql -u USER -p DB < full_migration.sql
+--
+-- Order:
+--   1. users columns (admin, gamification, profile)
+--   2. categories / questions / quiz_attempt_answers columns
+--   3. app settings
+--   4. new tables (badges, bookmarks, reports, challenges, mode scores)
+--   5. seed data (idempotent)
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- 1. users table: ensure all columns exist
+-- ------------------------------------------------------------
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS role ENUM('user','admin') NOT NULL DEFAULT 'user' AFTER password_hash;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS is_suspended TINYINT(1) NOT NULL DEFAULT 0 AFTER role;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS xp INT UNSIGNED NOT NULL DEFAULT 0 AFTER is_suspended;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS level INT UNSIGNED NOT NULL DEFAULT 1 AFTER xp;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS current_streak INT UNSIGNED NOT NULL DEFAULT 0 AFTER level;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS longest_streak INT UNSIGNED NOT NULL DEFAULT 0 AFTER current_streak;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS last_played_date DATE DEFAULT NULL AFTER longest_streak;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS display_name VARCHAR(60) DEFAULT NULL AFTER last_played_date;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS bio VARCHAR(300) DEFAULT NULL AFTER display_name;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500) DEFAULT NULL AFTER bio;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS favorite_category_id INT UNSIGNED DEFAULT NULL AFTER avatar_url;
+
+-- ------------------------------------------------------------
+-- 2. categories / questions / quiz_attempt_answers
+-- ------------------------------------------------------------
+ALTER TABLE categories
+    ADD COLUMN IF NOT EXISTS is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER sort_order;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS question_type ENUM('mcq','multi','true_false','short_answer') NOT NULL DEFAULT 'mcq' AFTER difficulty;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS code_snippet TEXT DEFAULT NULL AFTER question_text;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS code_language VARCHAR(20) DEFAULT NULL AFTER code_snippet;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS media_type ENUM('none','image','video') NOT NULL DEFAULT 'none' AFTER code_language;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS media_url VARCHAR(500) DEFAULT NULL AFTER media_type;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS correct_answer VARCHAR(255) DEFAULT NULL AFTER correct_option;
+
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS report_count INT UNSIGNED NOT NULL DEFAULT 0 AFTER correct_answer;
+
+ALTER TABLE quiz_attempt_answers
+    MODIFY COLUMN selected_option VARCHAR(255) DEFAULT NULL;
+
+-- ------------------------------------------------------------
+-- 3. app settings
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key VARCHAR(60) PRIMARY KEY,
+    setting_value TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES
+('default_question_count', '10'),
+('default_time_limit_seconds', '300'),
+('registration_open', '1'),
+('leaderboard_visible', '1'),
+('announcement_enabled', '0'),
+('announcement_text', ''),
+('announcement_type', 'info');
+
+-- ------------------------------------------------------------
+-- 4. New tables
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS badges (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug VARCHAR(40) NOT NULL UNIQUE,
+    name VARCHAR(60) NOT NULL,
+    description VARCHAR(160) NOT NULL,
+    icon VARCHAR(20) NOT NULL,
+    accent_color VARCHAR(20) NOT NULL DEFAULT '#6366f1'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS user_badges (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    badge_id INT UNSIGNED NOT NULL,
+    unlocked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_user_badge (user_id, badge_id),
+    CONSTRAINT fk_user_badges_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_user_badges_badge
+        FOREIGN KEY (badge_id) REFERENCES badges(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS question_bookmarks (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    question_id INT UNSIGNED NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_user_question (user_id, question_id),
+    CONSTRAINT fk_bm_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_bm_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS question_reports (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    question_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    reason VARCHAR(20) NOT NULL,
+    comment VARCHAR(500) DEFAULT NULL,
+    status ENUM('open','resolved','dismissed') NOT NULL DEFAULT 'open',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_report_user_question (user_id, question_id),
+    CONSTRAINT fk_report_question FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+    CONSTRAINT fk_report_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS challenges (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    token CHAR(32) NOT NULL UNIQUE,
+    sender_id INT UNSIGNED NOT NULL,
+    question_ids TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_challenge_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS challenge_attempts (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    challenge_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    score INT UNSIGNED NOT NULL DEFAULT 0,
+    total_questions INT UNSIGNED NOT NULL DEFAULT 0,
+    percentage DECIMAL(5,2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_chal_attempt_challenge FOREIGN KEY (challenge_id) REFERENCES challenges(id) ON DELETE CASCADE,
+    CONSTRAINT fk_chal_attempt_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS quiz_mode_scores (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT UNSIGNED NOT NULL,
+    mode ENUM('daily','survival','blitz','custom','practice') NOT NULL,
+    challenge_date DATE DEFAULT NULL,
+    score INT UNSIGNED NOT NULL DEFAULT 0,
+    total_answered INT UNSIGNED NOT NULL DEFAULT 0,
+    lives_allowed TINYINT UNSIGNED DEFAULT NULL,
+    time_taken_seconds INT UNSIGNED NOT NULL DEFAULT 0,
+    meta_label VARCHAR(120) DEFAULT '',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_mode_scores_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_mode_daily (mode, challenge_date, score DESC, time_taken_seconds ASC),
+    INDEX idx_mode_board (mode, score DESC, time_taken_seconds ASC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ------------------------------------------------------------
+-- 5. Seed data (idempotent)
+-- ------------------------------------------------------------
+INSERT INTO badges (slug, name, description, icon, accent_color) VALUES
+('first_quiz', 'First Steps', 'Complete your very first category quiz.', '1st', '#38bdf8'),
+('perfect_score', 'Perfect 100%', 'Achieve a flawless 100% score on any quiz.', '100', '#facc15'),
+('js_ninja', 'JS Ninja', 'Score 80% or higher on a JavaScript quiz.', 'JS', '#fbbf24'),
+('html_master', 'HTML5 Pro', 'Score 80% or higher on an HTML5 quiz.', '</>', '#f97316'),
+('speed_demon', 'Speed Demon', 'Score 80%+ in under 60 seconds.', 'FAST', '#f472b6'),
+('streak_3', '3-Day Streak', 'Play quizzes on 3 consecutive days.', '3D', '#34d399'),
+('streak_7', '7-Day Streak', 'Play quizzes on 7 consecutive days.', '7D', '#22c55e'),
+('quiz_veteran', '10 Quizzes Completed', 'Complete 10 category quizzes.', '10X', '#a78bfa')
+ON DUPLICATE KEY UPDATE
+    name = VALUES(name),
+    description = VALUES(description),
+    icon = VALUES(icon),
+    accent_color = VALUES(accent_color);
+
+-- ------------------------------------------------------------
+-- Done. Verify with:
+--   SHOW TABLES;
+--   DESCRIBE users;
+-- ============================================================

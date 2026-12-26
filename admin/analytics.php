@@ -5,7 +5,7 @@ requireAdminPage('../login.php', '../dashboard.php');
 $basePath = '../';
 $pageTitle = 'Analytics & Moderation — QuizVerse Admin';
 $activePage = 'admin';
-$pageScripts = ['../assets/js/admin-analytics.js'];
+$pageScripts = ['../assets/js/admin-confirm.js', '../assets/js/admin-analytics.js'];
 require_once __DIR__ . '/../includes/header.php';
 ?>
 

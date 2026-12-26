@@ -45,9 +45,17 @@ require_once __DIR__ . '/includes/header.php';
                 <span class="stat-label">Correct Answers</span>
                 <strong class="stat-value" id="statCorrect">—</strong>
             </div>
-        </div>
+</div>
 
-        <div class="section-head">
+        <div class="section-head" style="margin-top: 1.5rem;">
+            <div>
+                <h2>Recently Played</h2>
+                <p>Quizzes you finished on this device (stored locally).</p>
+            </div>
+        </div>
+        <div id="recentPlayed" class="recent-wrap"></div>
+
+        <div class="section-head" style="margin-top: 2.5rem;">
             <div>
                 <h2>Game Modes</h2>
                 <p>Try five unique ways to practice, compete, and test your speed.</p>

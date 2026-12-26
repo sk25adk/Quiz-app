@@ -1,8 +1,9 @@
-const CACHE = 'quizverse-v1';
+const CACHE = 'quizverse-v3';
 const ASSETS = [
   '/Quiz%20app/manifest.json',
   '/Quiz%20app/assets/css/style.css',
   '/Quiz%20app/assets/js/api.js',
+  '/Quiz%20app/assets/js/quiz.js',
   '/Quiz%20app/assets/js/rich-question.js',
   '/Quiz%20app/assets/icons/icons.svg',
 ];
@@ -30,6 +31,18 @@ self.addEventListener('fetch', (event) => {
 
   // API and dynamic PHP pages: network-first, fallback to cache.
   if (url.pathname.includes('/api/') || url.pathname.endsWith('.php')) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(req, copy));
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // JavaScript: network-first so updates (e.g. the report modal) load immediately.
+  if (url.pathname.endsWith('.js')) {
     event.respondWith(
       fetch(req).then((res) => {
         const copy = res.clone();

@@ -14,6 +14,7 @@
     var bannerPreview = document.getElementById('bannerPreview');
 
     function showAlert(msg, type) {
+        if (window.showToast) { window.showToast(msg, type); return; }
         alertBox.textContent = msg;
         alertBox.className = 'alert ' + (type === 'success' ? 'alert-success' : 'alert-error');
     }

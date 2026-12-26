@@ -4,7 +4,7 @@ requireLoginPage();
 $user = getCurrentUser();
 $pageTitle = 'Profile — QuizVerse';
 $activePage = 'profile';
-$pageScripts = ['assets/js/profile.js'];
+$pageScripts = ['assets/js/profile.js?v=6'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 <section class="section">
@@ -21,10 +21,10 @@ require_once __DIR__ . '/includes/header.php';
       <div class="profile-card">
         <h2>Profile</h2>
         <div class="avatar-preview" id="avatarPreview"></div>
-        <label>Avatar URL<input type="url" id="avatarUrl" class="input-control" placeholder="https://..."></label>
-        <label>Display name<input type="text" id="displayName" class="input-control"></label>
-        <label>Bio<textarea id="bio" class="input-control" rows="3"></textarea></label>
-        <label>Favorite category<select id="favoriteCategory" class="select-control"></select></label>
+        <label>Avatar URL<input type="url" id="avatarUrl" class="input-control" placeholder="https://..."><div class="field-error hidden" id="err-avatarUrl" role="alert"></div></label>
+        <label>Display name<input type="text" id="displayName" class="input-control"><div class="field-error hidden" id="err-displayName" role="alert"></div></label>
+        <label>Bio<textarea id="bio" class="input-control" rows="3"></textarea><div class="field-error hidden" id="err-bio" role="alert"></div></label>
+        <label>Favorite category<select id="favoriteCategory" class="select-control"></select><div class="field-error hidden" id="err-favoriteCategory" role="alert"></div></label>
         <button class="btn btn-primary" id="saveProfile">Save Profile</button>
       </div>
 

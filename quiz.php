@@ -12,7 +12,7 @@ if ($categorySlug === '') {
 
 $pageTitle = 'Play Quiz — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/quiz.js'];
+$pageScripts = ['assets/js/quiz.js?v=6'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -49,6 +49,11 @@ require_once __DIR__ . '/includes/header.php';
             <div class="progress-track">
                 <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
             </div>
+            <div class="quiz-reviewbar">
+                <span id="reviewSummary">Answered 0 of <span id="reviewTotal">0</span></span>
+                <span id="reviewFlagged" class="review-flagged">Flagged 0</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="reviewBtn">Review</button>
+            </div>
 
             <div class="quiz-card">
                 <div class="question-header">
@@ -60,7 +65,17 @@ require_once __DIR__ . '/includes/header.php';
 
                 <div class="options-grid" id="optionsGrid"></div>
 
+                <div class="quiz-modebar">
+                    <label class="mode-toggle">
+                        <input type="checkbox" id="studyMode">
+                        <span>Study mode (instant feedback)</span>
+                    </label>
+                </div>
+
+                <div id="questionFeedback" class="feedback-box hidden" aria-live="polite"></div>
+
                 <div class="quiz-controls">
+                    <button type="button" class="btn btn-ghost" id="flagBtn">Flag for review</button>
                     <button type="button" class="btn btn-ghost" id="prevBtn">Previous</button>
                     <div class="quiz-dots" id="questionDots"></div>
                     <button type="button" class="btn btn-primary" id="nextBtn">Next</button>
@@ -81,6 +96,29 @@ require_once __DIR__ . '/includes/header.php';
                     <span id="resultCategory">Category</span>
                     <span id="resultTime">Time: 00:00</span>
                 </div>
+                <div class="result-summary" id="resultSummaryCards">
+                    <div class="stat-card">
+                        <span class="stat-label">Score</span>
+                        <strong class="stat-value" id="sumScore">0 / 0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Accuracy</span>
+                        <strong class="stat-value" id="sumAccuracy">0%</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Time</span>
+                        <strong class="stat-value" id="sumTime">00:00</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Correct</span>
+                        <strong class="stat-value text-good" id="sumCorrect">0</strong>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">Incorrect</span>
+                        <strong class="stat-value text-bad" id="sumIncorrect">0</strong>
+                    </div>
+                </div>
+                <div class="pass-fail" id="passFailBadge"></div>
                 <div class="result-actions">
                     <button type="button" class="btn btn-primary" id="retryBtn">Play Again</button>
                     <button type="button" class="btn btn-secondary" id="shareCardBtn">Share Score Card</button>
@@ -109,6 +147,40 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
             </div>
         </div>
+
+            <div id="leaveModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="leaveTitle">
+                <div class="modal-card">
+                    <h3 id="leaveTitle">Leave this quiz?</h3>
+                    <p>You have unsaved answers. Your progress in this quiz will be lost.</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-primary" id="leaveStay">Keep Answering</button>
+                        <button type="button" class="btn btn-ghost" id="leaveConfirm">Leave Quiz</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="flagReviewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="flagReviewTitle">
+                <div class="modal-card">
+                    <h3 id="flagReviewTitle">Questions flagged for review</h3>
+                    <p id="flagReviewSummary"></p>
+                    <div id="flagReviewList" class="review-list"></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-ghost" id="flagReviewSubmit">Submit Anyway</button>
+                        <button type="button" class="btn btn-primary" id="flagReviewDone">Back to Quiz</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="reviewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reviewModalTitle">
+                <div class="modal-card">
+                    <h3 id="reviewModalTitle">Quiz Review</h3>
+                    <p id="reviewModalSummary"></p>
+                    <div id="reviewModalList" class="review-list"></div>
+                    <div class="modal-actions">
+                        <button type="button" class="btn btn-primary" id="reviewModalClose">Back to Quiz</button>
+                    </div>
+                </div>
+            </div>
     </div>
 </section>
 

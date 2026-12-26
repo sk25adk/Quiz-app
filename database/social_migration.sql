@@ -1,4 +1,6 @@
-ALTER TABLE questions ADD COLUMN report_count INT UNSIGNED NOT NULL DEFAULT 0;
+-- Social & Competition migration (idempotent — safe to re-run)
+ALTER TABLE questions
+    ADD COLUMN IF NOT EXISTS report_count INT UNSIGNED NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS question_reports (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

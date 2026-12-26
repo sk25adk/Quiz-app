@@ -1,9 +1,9 @@
--- Profile & Progress migration
+-- Profile & Progress migration (idempotent — safe to re-run)
 ALTER TABLE users
-  ADD COLUMN display_name VARCHAR(60) DEFAULT NULL,
-  ADD COLUMN bio VARCHAR(300) DEFAULT NULL,
-  ADD COLUMN avatar_url VARCHAR(500) DEFAULT NULL,
-  ADD COLUMN favorite_category_id INT UNSIGNED DEFAULT NULL;
+    ADD COLUMN IF NOT EXISTS display_name VARCHAR(60) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS bio VARCHAR(300) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS avatar_url VARCHAR(500) DEFAULT NULL,
+    ADD COLUMN IF NOT EXISTS favorite_category_id INT UNSIGNED DEFAULT NULL;
 
 CREATE TABLE IF NOT EXISTS question_bookmarks (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

@@ -238,6 +238,8 @@
     function startTimer(seconds) {
         clearInterval(state.timerId);
         state.elapsed = 0;
+        state._w30 = false;
+        state._w15 = false;
         if (seconds > 0) {
             state.remaining = seconds;
             elTimerDisplay.classList.remove('hidden', 'warning', 'danger');
@@ -253,6 +255,15 @@
                 elTimerDisplay.classList.remove('warning', 'danger');
                 if (state.remaining <= 15) elTimerDisplay.classList.add('danger');
                 else if (state.remaining <= 30) elTimerDisplay.classList.add('warning');
+
+                if (state.remaining <= 30 && !state._w30) {
+                    state._w30 = true;
+                    if (window.QuizSound) QuizSound.playTimerWarning();
+                }
+                if (state.remaining <= 15 && !state._w15) {
+                    state._w15 = true;
+                    if (window.QuizSound) QuizSound.playTimeLow();
+                }
 
                 if (state.remaining <= 0) {
                     clearInterval(state.timerId);
@@ -470,6 +481,7 @@
         var q = state.questions[state.currentIndex];
         if (!q) return;
         var key = String(q.id);
+        if (window.QuizSound) QuizSound.playClick();
 
         // Batch modes (daily, custom)
         if (mode === 'daily' || mode === 'custom') {
@@ -491,6 +503,10 @@
             .then(function (res) {
                 state.checked[key] = res;
                 state.answeredCount++;
+                if (window.QuizSound) {
+                    if (res.is_correct) QuizSound.playCorrect();
+                    else QuizSound.playWrong();
+                }
                 if (res.is_correct) {
                     state.score++;
                 } else if (mode === 'survival') {
@@ -550,8 +566,22 @@
         }
 
         QuizAPI.post('api/modes.php', payload)
-            .then(function (res) {
-                renderResults(res.result, res.leaderboard);
+            .then(async function (res) {
+                var bm = (window.Bookmarks && Bookmarks.getMap) ? await Bookmarks.getMap() : {};
+                renderResults(res.result, res.leaderboard, bm);
+                if (window.Recent) {
+                    var titles = { practice: 'Practice', survival: 'Survival', daily: 'Daily Challenge', custom: 'Custom Quiz', blitz: 'Timed Blitz' };
+                    Recent.add({
+                        type: 'mode',
+                        title: titles[mode] || mode,
+                        meta: info.pill || 'Game mode',
+                        score: res.result.score,
+                        total: res.result.total_answered,
+                        percentage: res.result.percentage,
+                        time: res.result.time_taken_seconds,
+                        created_at: new Date().toISOString()
+                    });
+                }
             })
             .catch(function (err) {
                 showAlert(err.message);
@@ -559,7 +589,8 @@
             });
     }
 
-    function renderResults(result, leaderboard) {
+    function renderResults(result, leaderboard, bookmarkedMap) {
+        bookmarkedMap = bookmarkedMap || {};
         var ring = document.getElementById('modeScoreRing');
         var big = document.getElementById('modeResultBig');
         var headline = document.getElementById('modeResultHeadline');
@@ -612,9 +643,18 @@
                             (item.is_correct ? '' : '<div>Correct: <strong class="good">' + QuizAPI.escapeHtml(correctAns) + '</strong></div>') +
                         '</div>' +
                         (item.explanation ? '<p class="review-exp">' + QuizAPI.escapeHtml(item.explanation) + '</p>' : '') +
+                        '<button type="button" class="btn btn-ghost btn-sm bookmark-btn' + (bookmarkedMap[item.question_id] ? ' is-bookmarked' : '') + '" data-qid="' + (item.question_id || '') + '">' + (bookmarkedMap[item.question_id] ? 'Bookmarked' : 'Bookmark') + '</button>' +
                     '</article>'
                 );
             }).join('');
+
+            revList.querySelectorAll('.bookmark-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var qid = parseInt(btn.getAttribute('data-qid'), 10);
+                    if (!qid) return;
+                    Bookmarks.toggle(qid, btn, { onChange: function (now) { bookmarkedMap[qid] = now; } });
+                });
+            });
         } else {
             revWrap.classList.add('hidden');
         }
