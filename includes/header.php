@@ -59,7 +59,7 @@ if (getAppSetting('maintenance_mode') && !isAdmin() && !in_array($activePage, ['
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e($basePath) ?>assets/css/style.css?v=6">
+    <link rel="stylesheet" href="<?= e($basePath) ?>assets/css/style.css?v=12">
 <link rel="manifest" href="<?= e($basePath) ?>manifest.json">
 <meta name="theme-color" content="#6366f1">
 <link rel="icon" href="<?= e($absBase . 'assets/icons/icon.svg') ?>" type="image/svg+xml">
@@ -94,6 +94,7 @@ if (getAppSetting('maintenance_mode') && !isAdmin() && !in_array($activePage, ['
             </button>
 
             <nav class="nav-links" id="navLinks">
+                <button type="button" class="nav-close" id="navClose" aria-label="Close navigation">&times;</button>
                 <a href="<?= e($basePath) ?>index.php" class="<?= $activePage === 'home' ? 'active' : '' ?>" data-i18n="nav.home">Home</a>
                 <?php if ($currentUser): ?>
 <a href="<?= e($basePath) ?>dashboard.php" class="<?= $activePage === 'dashboard' ? 'active' : '' ?>" data-i18n="nav.quizzes">Quizzes</a>
@@ -113,26 +114,30 @@ if (getAppSetting('maintenance_mode') && !isAdmin() && !in_array($activePage, ['
                         <span class="avatar"><?= e(strtoupper(substr($currentUser['username'], 0, 1))) ?></span>
                         <?= e($currentUser['username']) ?>
                     </span>
-                    <button class="btn btn-ghost btn-sm theme-toggle" id="themeToggle" type="button" title="Toggle light/dark theme" aria-label="Color theme" aria-pressed="false" data-i18n-label="nav.theme" data-i18n-title="nav.theme">
-                        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"/></svg>
-                    </button>
-                    <button class="btn btn-ghost btn-sm sound-toggle" id="soundToggle" type="button" title="Toggle sound effects" aria-label="Mute sound effects" aria-pressed="true" data-i18n-label="nav.sound" data-i18n-title="nav.sound">
-                        <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
-                        <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
-                    </button>
-                    <button class="btn btn-ghost btn-sm confetti-toggle" id="confettiToggle" type="button" title="Toggle confetti" aria-label="Toggle confetti" aria-pressed="true">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="6" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-                    </button>
-                <select id="languageSelect" class="select-control language-select" aria-label="Language" data-i18n-label="language.label">
-                    <option value="en">English</option>
-                    <option value="ne">नेपाली</option>
-                    <option value="hi">हिन्दी</option>
-                    <option value="es">Español</option>
-                    <option value="fr">Français</option>
-                    <option value="ar">العربية</option>
-                    <option value="de">Deutsch</option>
-                </select>
+                <?php endif; ?>
+
+                <button class="btn btn-ghost btn-sm theme-toggle" id="themeToggle" type="button" title="Toggle light/dark theme" aria-label="Color theme" aria-pressed="false" data-i18n-label="nav.theme" data-i18n-title="nav.theme">
+                    <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l1.41 1.41"/></svg>
+                </button>
+                <button class="btn btn-ghost btn-sm sound-toggle" id="soundToggle" type="button" title="Toggle sound effects" aria-label="Mute sound effects" aria-pressed="true" data-i18n-label="nav.sound" data-i18n-title="nav.sound">
+                    <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+                    <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/></svg>
+                </button>
+                <button class="btn btn-ghost btn-sm confetti-toggle" id="confettiToggle" type="button" title="Toggle confetti" aria-label="Toggle confetti" aria-pressed="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="2"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="16" r="2"/><circle cx="6" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                </button>
+
+                <?php if ($currentUser): ?>
+                    <select id="languageSelect" class="select-control language-select" aria-label="Language" data-i18n-label="language.label">
+                        <option value="en">English</option>
+                        <option value="ne">नेपाली</option>
+                        <option value="hi">हिन्दी</option>
+                        <option value="es">Español</option>
+                        <option value="fr">Français</option>
+                        <option value="ar">العربية</option>
+                        <option value="de">Deutsch</option>
+                    </select>
                     <a href="<?= e($basePath) ?>api/logout.php" class="btn btn-ghost btn-sm" data-i18n="nav.logout">Log Out</a>
                 <?php else: ?>
                     <a href="<?= e($basePath) ?>login.php" class="btn btn-ghost btn-sm <?= $activePage === 'login' ? 'active' : '' ?>" data-i18n="nav.login">Log In</a>
@@ -140,6 +145,7 @@ if (getAppSetting('maintenance_mode') && !isAdmin() && !in_array($activePage, ['
                 <?php endif; ?>
             </nav>
         </div>
+        <div class="nav-scrim" id="navScrim" aria-hidden="true"></div>
     </header>
     <main class="main-content" id="mainContent" tabindex="-1">
     <?php if ($showAnnouncement): ?>

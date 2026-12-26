@@ -123,9 +123,10 @@ require_once __DIR__ . '/includes/header.php';
         </div>
 
         <!-- Loading State -->
-        <div id="modeLoading" class="quiz-card center-state hidden">
-            <div class="spinner"></div>
-            <p>Preparing your questions…</p>
+        <div id="modeLoading" class="quiz-card state-card state-card--loading hidden" role="status" aria-live="polite">
+            <div class="state-icon" aria-hidden="true"><span class="state-spinner"></span></div>
+            <h3 class="state-title">Preparing your questions</h3>
+            <p class="state-text">This usually takes a few seconds…</p>
         </div>
 
         <!-- Play State -->

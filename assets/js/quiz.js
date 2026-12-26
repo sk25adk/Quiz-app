@@ -7,7 +7,6 @@
 
     var elLoading = document.getElementById('quizLoading');
     var elError = document.getElementById('quizError');
-    var elErrorMsg = document.getElementById('quizErrorMsg');
     var elPlay = document.getElementById('quizPlay');
     var elResults = document.getElementById('quizResults');
 
@@ -46,6 +45,7 @@
         category: null,
         questions: [],
         answers: {},
+        questionStarts: {},
         currentIndex: 0,
         timeLimit: 300,
         remaining: 300,
@@ -72,8 +72,17 @@
         section.classList.remove('hidden');
     }
 
-    function showError(msg) {
-        elErrorMsg.textContent = msg || 'Unable to load quiz.';
+    function showError(msg, actions, title) {
+        var defaultActions = [
+            { label: 'Try again', onClick: loadQuiz },
+            { label: 'Back to Dashboard', href: 'dashboard.php' }
+        ];
+        QuizUI.render(elError, {
+            kind: 'error',
+            title: title || 'Could not start quiz',
+            message: msg || 'Something went wrong.',
+            actions: actions || defaultActions
+        });
         showSection(elError);
     }
 
@@ -175,10 +184,32 @@
         elFeedback.classList.remove('hidden');
     }
 
+    function equalizeOptionHeights() {
+        if (!elOptionsGrid) return;
+        var buttons = elOptionsGrid.querySelectorAll('.option-btn');
+        if (!buttons.length) return;
+
+        buttons.forEach(function (btn) {
+            btn.style.minHeight = '';
+        });
+
+        var maxHeight = 0;
+        buttons.forEach(function (btn) {
+            maxHeight = Math.max(maxHeight, btn.getBoundingClientRect().height);
+        });
+
+        if (maxHeight > 0) {
+            buttons.forEach(function (btn) {
+                btn.style.minHeight = maxHeight + 'px';
+            });
+        }
+    }
+
     function renderQuestion() {
         var q = state.questions[state.currentIndex];
         var total = state.questions.length;
         if (!q) return;
+        state.questionStarts[q.id] = Date.now();
         updateFeedback();
 
         var qType = q.question_type || 'mcq';
@@ -207,7 +238,7 @@
                 var label = val === 'TRUE' ? 'True' : 'False';
                 var key = val === 'TRUE' ? 'T' : 'F';
                 return (
-                    '<button type="button" class="option-btn' + isSel + '" data-option="' + val + '">' +
+                    '<button type="button" class="option-btn' + isSel + '" data-option="' + val + '" aria-pressed="' + (selected === val ? 'true' : 'false') + '">' +
                         '<span class="option-key">' + key + '</span>' +
                         '<span>' + label + '</span>' +
                     '</button>'
@@ -239,7 +270,7 @@
                 ['A', 'B', 'C', 'D'].map(function (k) {
                     var isSel = chosen.indexOf(k) !== -1 ? ' selected' : '';
                     return (
-                        '<button type="button" class="option-btn' + isSel + '" data-option="' + k + '">' +
+                        '<button type="button" class="option-btn' + isSel + '" data-option="' + k + '" aria-pressed="' + (chosen.indexOf(k) !== -1 ? 'true' : 'false') + '">' +
                             '<span class="option-key">' + k + '</span>' +
                             '<span>' + QuizAPI.escapeHtml(q.options[k]) + '</span>' +
                         '</button>'
@@ -267,7 +298,7 @@
             elOptionsGrid.innerHTML = keys.map(function (k) {
                 var isSel = selected === k ? ' selected' : '';
                 return (
-                    '<button type="button" class="option-btn' + isSel + '" data-option="' + k + '">' +
+                    '<button type="button" class="option-btn' + isSel + '" data-option="' + k + '" aria-pressed="' + (selected === k ? 'true' : 'false') + '">' +
                         '<span class="option-key">' + k + '</span>' +
                         '<span>' + QuizAPI.escapeHtml(q.options[k]) + '</span>' +
                     '</button>'
@@ -292,6 +323,7 @@
         }
 
         renderDots();
+        equalizeOptionHeights();
     }
 
     function selectOption(letter) {
@@ -324,8 +356,7 @@
 
         state.submitted = true;
         clearInterval(state.timerId);
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Submitting…';
+        QuizUI.setButtonLoading(submitBtn, true, { label: 'Submitting…' });
 
         // Include unanswered questions as empty string so all questions are graded
         var payloadAnswers = {};
@@ -333,9 +364,19 @@
             payloadAnswers[String(q.id)] = state.answers[String(q.id)] || '';
         });
 
+        var answerTimes = {};
+        state.questions.forEach(function (q) {
+            var start = state.questionStarts[q.id];
+            var answer = state.answers[String(q.id)];
+            if (start && answer !== undefined && answer !== '') {
+                answerTimes[q.id] = Math.max(0, Math.round((Date.now() - start) / 1000));
+            }
+        });
+
         QuizAPI.post('api/submit.php', {
             category: categorySlug,
             answers: payloadAnswers,
+            answer_times: answerTimes,
             time_taken_seconds: state.elapsed,
             seed: state.seed,
         })
@@ -360,9 +401,10 @@ renderResults(res.result, bm);
             })
             .catch(function (err) {
                 state.submitted = false;
-                submitBtn.disabled = false;
-submitBtn.textContent = QuizI18n.t('quiz.submit');
                 showError(err.message);
+            })
+            .finally(function () {
+                QuizUI.setButtonLoading(submitBtn, false);
             });
     }
 
@@ -412,6 +454,62 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
             }
         }
 
+        var certBtn = document.getElementById('certificateBtn');
+        if (certBtn) {
+            if (result.certificate_ready && result.attempt_id) {
+                certBtn.classList.remove('hidden');
+                certBtn.href = 'certificate.php?attempt=' + encodeURIComponent(result.attempt_id);
+            } else {
+                certBtn.classList.add('hidden');
+                certBtn.href = '#';
+            }
+        }
+
+        var shareBtn = document.getElementById('shareLinkBtn');
+        if (shareBtn) {
+            if (result.attempt_id) {
+                shareBtn.classList.remove('hidden');
+                shareBtn.onclick = async function () {
+                    shareBtn.disabled = true;
+                    try {
+                        var res = await QuizAPI.post('api/share.php', { attempt_id: result.attempt_id });
+                        var url = res.url || '';
+                        var text = (result.category || 'Quiz') + ': ' + result.score + '/' + result.total_questions + ' (' + Math.round(result.percentage) + '%)';
+                        if (navigator.share) {
+                            try {
+                                await navigator.share({ title: 'QuizVerse result', text: text, url: url });
+                                return;
+                            } catch (err) {
+                                if (err && err.name === 'AbortError') return;
+                            }
+                        }
+                        try {
+                            await navigator.clipboard.writeText(url);
+                            showToast('Share link copied.', 'success');
+                        } catch (err) {
+                            window.prompt('Copy this share link:', url);
+                        }
+                    } catch (err) {
+                        showToast(err.message || 'Could not create share link.', 'error');
+                    } finally {
+                        shareBtn.disabled = false;
+                    }
+                };
+            } else {
+                shareBtn.classList.add('hidden');
+                shareBtn.onclick = null;
+            }
+        }
+
+        if (result.gamification) {
+            var g = result.gamification;
+            if (g.leveled_up) {
+                showToast('Level up! You are now level ' + g.level + '.', 'success');
+            } else if (g.new_badges && g.new_badges.length && g.new_badges[0].name) {
+                showToast('New badge unlocked: ' + g.new_badges[0].name, 'success');
+            }
+        }
+
         // Summary cards
         var total = result.total_questions || 0;
         var correct = result.score || 0;
@@ -429,8 +527,57 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
 
         lastResult = result;
 
-        var reviewList = document.getElementById('reviewList');
-        reviewList.innerHTML = (result.review || []).map(function (item, i) {
+        var hero = document.getElementById('resultHero');
+        if (hero) {
+            hero.classList.toggle('result-pass', passed);
+            hero.classList.toggle('result-fail', !passed);
+        }
+
+        var statusEl = document.getElementById('resultStatus');
+        if (statusEl) {
+            statusEl.textContent = passed
+                ? 'You passed this quiz. ' + correct + ' of ' + total + ' correct (' + pct + '%).'
+                : 'You did not pass this quiz. ' + incorrect + ' of ' + total + ' need review before your next attempt.';
+        }
+
+        var certHint = document.getElementById('certificateHint');
+        if (certHint) {
+            if (result.certificate_ready && result.attempt_id) {
+                certHint.textContent = 'Your certificate is ready. Open it with the Certificate button above.';
+            } else {
+                certHint.textContent = 'Certificates unlock at 80% or higher. ' + (pct >= 80 ? '' : 'You are ' + Math.max(0, 80 - pct) + ' points away.');
+            }
+        }
+
+        var printSummary = document.getElementById('resultPrintSummary');
+        if (printSummary) {
+            var completedAt = new Date();
+            printSummary.innerHTML =
+                '<p><strong>Result:</strong> ' + (passed ? 'Pass' : 'Fail') + ' (' + pct + '%)</p>' +
+                '<p><strong>Category:</strong> ' + QuizAPI.escapeHtml(result.category) + '</p>' +
+                '<p><strong>Score:</strong> ' + correct + ' / ' + total + '</p>' +
+                '<p><strong>Accuracy:</strong> ' + pct + '%</p>' +
+                '<p><strong>Time:</strong> ' + QuizAPI.formatTime(result.time_taken_seconds) + '</p>' +
+                '<p><strong>Completed:</strong> ' + completedAt.toLocaleString() + '</p>';
+        }
+        var printDate = document.getElementById('printDate');
+        if (printDate) printDate.textContent = new Date().toLocaleString();
+
+        var progress = document.getElementById('reviewProgressBar');
+        if (progress) progress.style.width = (total > 0 ? Math.round((correct / total) * 100) : 0) + '%';
+
+        var correctCountEl = document.getElementById('reviewCorrectCount');
+        if (correctCountEl) correctCountEl.textContent = correct;
+        var incorrectCountEl = document.getElementById('reviewIncorrectCount');
+        if (incorrectCountEl) incorrectCountEl.textContent = incorrect;
+
+        var review = result.review || [];
+        var incorrectItems = review.filter(function (it) { return !it.is_correct; });
+        var correctItems = review.filter(function (it) { return it.is_correct; });
+
+        function reviewItemHtml(entry) {
+            var item = entry.item;
+            var index = entry.index;
             var cls = item.is_correct ? 'correct' : 'wrong';
             var statusLabel = item.is_correct ? 'Correct' : 'Incorrect';
             var userAnswer = QuizRich.formatAnswerDisplay(item, item.selected_option);
@@ -440,7 +587,7 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
                 '<article class="review-item ' + cls + '">' +
                     '<div class="review-top">' +
                         '<span class="diff-pill diff-' + QuizAPI.escapeHtml(item.difficulty) + '">' +
-                            'Q' + (i + 1) + ' &bull; ' + QuizAPI.escapeHtml(item.difficulty) +
+                            'Q' + index + ' &bull; ' + QuizAPI.escapeHtml(item.difficulty) +
                         '</span>' +
                         '<span class="review-status">' + statusLabel + '</span>' +
                     '</div>' +
@@ -455,7 +602,29 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
                     '<button type="button" class="btn btn-ghost btn-sm bookmark-btn' + (bookmarkedMap[item.question_id] ? ' is-bookmarked' : '') + '" data-qid="' + (item.question_id || '') + '">' + (bookmarkedMap[item.question_id] ? 'Bookmarked' : 'Bookmark') + '</button>' +
                 '</article>'
             );
-        }).join('');
+        }
+
+        function groupSection(id, title, subtitle, entries) {
+            var head =
+                '<div class="review-section-head">' +
+                    '<div><h4>' + title + '</h4><p class="text-muted">' + subtitle + '</p></div>' +
+                    '<span class="review-section-count">' + entries.length + '</span>' +
+                '</div>';
+            if (!entries.length) {
+                return '<section class="review-section" id="' + id + '">' + head +
+                    '<div class="review-empty">No questions in this section.</div></section>';
+            }
+            return '<section class="review-section" id="' + id + '">' + head +
+                '<div class="review-list">' + entries.map(reviewItemHtml).join('') + '</div></section>';
+        }
+
+        var indexedReview = review.map(function (item, i) { return { item: item, index: i + 1 }; });
+        var incorrectIndexed = indexedReview.filter(function (entry) { return !entry.item.is_correct; });
+        var correctIndexed = indexedReview.filter(function (entry) { return entry.item.is_correct; });
+
+        reviewList.innerHTML =
+            groupSection('review-incorrect', 'Incorrect answers', 'Review the questions you missed before retrying.', incorrectIndexed) +
+            groupSection('review-correct', 'Correct answers', 'A quick look at what you got right.', correctIndexed);
 
         reviewList.querySelectorAll('.report-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -563,6 +732,11 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
             });
         });
 
+        var backToTop = document.getElementById('reviewBackToTop');
+        if (backToTop) backToTop.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
         showSection(elResults);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -643,11 +817,14 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
         state.category = res.category;
         state.questions = res.questions || [];
         state.seed = res.seed || null;
+        state.questionStarts = {};
         state.timeLimit = state.category.time_limit_seconds || 300;
         state.remaining = state.timeLimit;
 
         if (!state.questions.length) {
-            showError('No questions are available for this category yet.');
+            showError('No questions are available for this category yet.', [
+                { label: 'Back to Dashboard', href: 'dashboard.php' }
+            ], 'No questions available');
             return;
         }
 
@@ -665,14 +842,15 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
         state.submitted = false;
         state.flagged = {};
         state.feedback = {};
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Submit Quiz';
+        QuizUI.setButtonLoading(submitBtn, false);
 
         showSection(elLoading);
 
         if (missedMode) {
             if (!categorySlug) {
-                showError('Choose a category for missed-question practice.');
+                showError('Choose a category for missed-question practice.', [
+                    { label: 'Browse categories', href: 'dashboard.php' }
+                ], 'No category selected');
                 return;
             }
             var mq = 'api/missed.php?limit=50&category=' + encodeURIComponent(categorySlug);
@@ -680,7 +858,9 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
                 .then(function (mres) {
                     var ids = (fixedIds && fixedIds.length) ? fixedIds : (mres.question_ids || []);
                     if (!ids.length) {
-                        showError('No missed questions to practice yet. Finish a quiz and review your mistakes first.');
+                        showError('No missed questions to practice yet. Finish a quiz and review your mistakes first.', [
+                            { label: 'Back to Dashboard', href: 'dashboard.php' }
+                        ], 'No missed questions');
                         return null;
                     }
                     return QuizAPI.get('api/questions.php?category=' + encodeURIComponent(categorySlug) + '&ids=' + ids.join(','));
@@ -889,6 +1069,22 @@ submitBtn.textContent = QuizI18n.t('quiz.submit');
             renderQuestion();
         }
     });
+
+    var optionResizeTimer = null;
+    window.addEventListener('resize', function () {
+        if (optionResizeTimer) clearTimeout(optionResizeTimer);
+        optionResizeTimer = setTimeout(function () {
+            if (!elPlay.classList.contains('hidden') && !state.submitted) {
+                equalizeOptionHeights();
+            }
+        }, 150);
+    });
+
+    if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(function () {
+            equalizeOptionHeights();
+        });
+    }
 
     loadQuiz();
 })();

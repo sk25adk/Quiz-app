@@ -12,7 +12,7 @@ if ($categorySlug === '') {
 
 $pageTitle = 'Play Quiz — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/quiz.js?v=10'];
+$pageScripts = ['assets/js/quiz.js?v=16'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -21,17 +21,19 @@ require_once __DIR__ . '/includes/header.php';
          data-difficulty="<?= e($difficulty) ?>">
     <div class="container quiz-container">
         <!-- Loading State -->
-        <div id="quizLoading" class="quiz-card center-state">
-            <div class="spinner"></div>
-            <p data-i18n="quiz.loading">Loading your quiz questions…</p>
+        <div id="quizLoading" class="quiz-card quiz-loading" role="status" aria-live="polite" aria-busy="true">
+            <p class="visually-hidden">Loading quiz questions…</p>
+            <span class="skeleton skeleton-line" style="width:35%;height:1rem"></span>
+            <span class="skeleton skeleton-line" style="width:100%;height:2.75rem;margin-top:1rem"></span>
+            <span class="skeleton skeleton-option"></span>
+            <span class="skeleton skeleton-option"></span>
+            <span class="skeleton skeleton-option"></span>
+            <span class="skeleton skeleton-option"></span>
+            <span class="skeleton skeleton-line" style="width:100%;height:44px;margin-top:1rem"></span>
         </div>
 
         <!-- Error State -->
-        <div id="quizError" class="quiz-card center-state hidden">
-            <h2 data-i18n="quiz.error">Could not start quiz</h2>
-            <p id="quizErrorMsg" data-i18n="quiz.something_wrong">Something went wrong.</p>
-            <a href="dashboard.php" class="btn btn-primary" data-i18n="quiz.back_dashboard">Back to Dashboard</a>
-        </div>
+        <div id="quizError" class="hidden"></div>
 
         <!-- Active Quiz State -->
         <div id="quizPlay" class="hidden">
@@ -86,7 +88,7 @@ require_once __DIR__ . '/includes/header.php';
 
         <!-- Results & Review State -->
         <div id="quizResults" class="hidden">
-            <div class="quiz-card result-hero">
+            <div class="quiz-card result-hero" id="resultHero">
                 <div class="score-ring" id="scoreRing">
                     <span id="resultPercent">0%</span>
                 </div>
@@ -123,9 +125,13 @@ require_once __DIR__ . '/includes/header.php';
                     </div>
                 </div>
                 <div class="pass-fail" id="passFailBadge"></div>
+                <p class="result-status" id="resultStatus"></p>
+                <p class="result-hint" id="certificateHint"></p>
+                <div class="print-only result-print-summary" id="resultPrintSummary"></div>
                 <div class="result-actions">
                     <button type="button" class="btn btn-primary" id="retryBtn" data-i18n="quiz.play_again">Play Again</button>
-                    <button type="button" class="btn btn-secondary hidden" id="practiceMissedBtn">Practice Missed</button>
+                    <a class="btn btn-secondary hidden" id="certificateBtn" href="#">Certificate</a>
+                    <button type="button" class="btn btn-secondary hidden" id="shareLinkBtn">Share Results</button>
                     <button type="button" class="btn btn-secondary" id="shareCardBtn" data-i18n="quiz.share_card">Share Score Card</button>
                     <button type="button" class="btn btn-ghost" id="challengeBtn" data-i18n="quiz.challenge_friend">Challenge a Friend</button>
                     <button type="button" class="btn btn-ghost" id="printResultsBtn" data-i18n="quiz.print_pdf">Print / Save PDF</button>
@@ -141,7 +147,22 @@ require_once __DIR__ . '/includes/header.php';
                     <p data-i18n="quiz.review_sub">See what you got right and read the explanations below.</p>
                 </div>
             </div>
-            <div id="reviewList" class="review-list"></div>
+            <div class="review-toolbar no-print" id="reviewToolbar">
+                <div class="review-progress" aria-hidden="true"><span id="reviewProgressBar"></span></div>
+                <div class="review-toolbar-main">
+                    <span class="review-toolbar-title">Answer Review</span>
+                    <span class="review-toolbar-counts">Correct <strong id="reviewCorrectCount">0</strong> · Incorrect <strong id="reviewIncorrectCount">0</strong></span>
+                    <nav class="review-jump-nav" aria-label="Jump to review section">
+                        <a href="#review-incorrect">Incorrect</a>
+                        <a href="#review-correct">Correct</a>
+                    </nav>
+                    <button type="button" class="btn btn-ghost btn-sm review-top-btn" id="reviewBackToTop">Back to top</button>
+                </div>
+            </div>
+            <div class="review-scroll" id="reviewScroll">
+                <div id="reviewList" class="review-list"></div>
+            </div>
+            <div class="print-only print-footer">QuizVerse result · <span id="printDate"></span></div>
 
             <div id="shareCardModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Share score card">
                 <div class="modal-card">

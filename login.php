@@ -8,7 +8,7 @@ if (isLoggedIn()) {
 
 $pageTitle = 'Log In — QuizVerse';
 $activePage = 'login';
-$pageScripts = ['assets/js/auth.js'];
+$pageScripts = ['assets/js/auth.js?v=3'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -38,7 +38,15 @@ require_once __DIR__ . '/includes/header.php';
                 <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Log In</button>
             </form>
 
+            <div id="twoFactorSection" class="hidden" style="margin-top:1rem;">
+                <label for="twoFactorCode">Authenticator code</label>
+                <input type="text" id="twoFactorCode" class="input-control" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+                <button type="button" class="btn btn-primary btn-block" id="verify2faBtn" style="margin-top:0.6rem;">Verify code</button>
+                <button type="button" class="btn btn-ghost btn-block" id="backToLoginBtn" style="margin-top:0.4rem;">Back</button>
+            </div>
+
             <p class="auth-footer">
+                <span style="display:block;margin-bottom:0.4rem;"><a href="forgot_password.php">Forgot your password?</a></span>
                 Don't have an account yet? <a href="register.php">Create one free</a>
             </p>
         </div>

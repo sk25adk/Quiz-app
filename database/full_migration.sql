@@ -210,6 +210,61 @@ ON DUPLICATE KEY UPDATE
     accent_color = VALUES(accent_color);
 
 -- ------------------------------------------------------------
+-- 6. Reproducibility, answer timings, indexes, and phase-2 tables (idempotent)
+-- ------------------------------------------------------------
+ALTER TABLE quiz_attempts
+    ADD COLUMN IF NOT EXISTS seed INT UNSIGNED NULL AFTER time_taken_seconds;
+
+ALTER TABLE quiz_attempt_answers
+    ADD COLUMN IF NOT EXISTS time_seconds INT UNSIGNED NULL AFTER is_correct,
+    ADD COLUMN IF NOT EXISTS answered_at DATETIME NULL AFTER time_seconds;
+
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS two_factor_secret VARCHAR(255) NULL,
+    ADD COLUMN IF NOT EXISTS two_factor_enabled TINYINT(1) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS two_factor_backup_codes TEXT NULL;
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    cache_key VARCHAR(191) NOT NULL PRIMARY KEY,
+    attempts INT NOT NULL DEFAULT 0,
+    window_start INT NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX idx_pr_token (token_hash),
+    INDEX idx_pr_user (user_id),
+    INDEX idx_pr_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS share_links (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    token CHAR(64) NOT NULL,
+    user_id INT NOT NULL,
+    attempt_id INT NOT NULL,
+    payload TEXT NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX idx_sh_token (token),
+    INDEX idx_sh_attempt (attempt_id),
+    INDEX idx_sh_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE INDEX IF NOT EXISTS idx_attempts_user_created
+    ON quiz_attempts (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_questions_category_difficulty
+    ON questions (category_id, difficulty);
+CREATE INDEX IF NOT EXISTS idx_answers_question_time
+    ON quiz_attempt_answers (question_id, time_seconds);
+CREATE INDEX IF NOT EXISTS idx_users_role_status
+    ON users (role, is_suspended);
+
+-- ------------------------------------------------------------
 -- Done. Verify with:
 --   SHOW TABLES;
 --   DESCRIBE users;

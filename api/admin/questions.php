@@ -291,6 +291,24 @@ try {
             ORDER BY q.id DESC
         ";
 
+        if ($export === '') {
+            $page = max(1, (int)($_GET['page'] ?? 1));
+            $perPage = max(1, min(100, (int)($_GET['per_page'] ?? 25)));
+            $offset = ($page - 1) * $perPage;
+
+            $countStmt = $pdo->prepare('SELECT COUNT(*) FROM (' . $sql . ') AS count_all');
+            $countStmt->execute($params);
+            $total = (int)$countStmt->fetchColumn();
+            $totalPages = max(1, (int)ceil($total / $perPage));
+
+            $sql .= ' LIMIT ' . (int)$perPage . ' OFFSET ' . (int)$offset;
+        } else {
+            $page = 1;
+            $perPage = 25;
+            $total = 0;
+            $totalPages = 1;
+        }
+
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         $rows = $stmt->fetchAll();
@@ -397,9 +415,15 @@ try {
         }
 
         jsonResponse([
-            'success'   => true,
-            'total'     => count($questions),
-            'questions' => $questions,
+            'success'    => true,
+            'total'      => $total,
+            'pagination' => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $total,
+                'total_pages' => $totalPages,
+            ],
+            'questions'  => $questions,
         ]);
     }
 

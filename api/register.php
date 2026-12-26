@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/settings.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'error' => 'Method not allowed.'], 405);
@@ -42,6 +43,15 @@ if ($confirm !== '' && $password !== $confirm) {
     jsonResponse(['success' => false, 'error' => 'Passwords do not match.'], 400);
 }
 
+$rate = rate_limit_check('register:' . $email, 3, 3600);
+if (!$rate['allowed']) {
+    jsonResponse([
+        'success'    => false,
+        'error'      => 'Too many sign-up attempts. Please try again later.',
+        'retry_after'=> (int)$rate['retry_after'],
+    ], 429);
+}
+
 try {
     $pdo = getDB();
 
@@ -65,6 +75,8 @@ try {
     ]);
 
     $userId = (int)$pdo->lastInsertId();
+
+    rate_limit_reset('register:' . $email);
 
     session_regenerate_id(true);
     $_SESSION['user_id']  = $userId;

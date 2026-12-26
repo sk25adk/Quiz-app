@@ -35,6 +35,15 @@ try {
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $perPage = max(1, min(100, (int)($_GET['per_page'] ?? 25)));
+        $offset = ($page - 1) * $perPage;
+
+        $countStmt = $pdo->prepare('SELECT COUNT(*) FROM users u' . $whereSql);
+        $countStmt->execute($params);
+        $total = (int)$countStmt->fetchColumn();
+        $totalPages = max(1, (int)ceil($total / $perPage));
+
         $sql = "
             SELECT
                 u.id,
@@ -50,6 +59,7 @@ try {
             {$whereSql}
             GROUP BY u.id
             ORDER BY u.created_at DESC
+            LIMIT " . (int)$perPage . " OFFSET " . (int)$offset . "
         ";
 
         $stmt = $pdo->prepare($sql);
@@ -72,7 +82,13 @@ try {
 
         jsonResponse([
             'success' => true,
-            'total'   => count($users),
+            'total'   => $total,
+            'pagination' => [
+                'page'       => $page,
+                'per_page'   => $perPage,
+                'total'      => $total,
+                'total_pages'=> $totalPages,
+            ],
             'users'   => $users,
         ]);
     }

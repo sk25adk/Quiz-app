@@ -30,6 +30,18 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
+        <nav class="admin-tabs" aria-label="Admin sections">
+            <a href="index.php">Overview</a>
+            <a href="categories.php">Categories</a>
+            <a href="questions.php">Questions</a>
+            <a href="users.php">Users</a>
+            <a href="analytics.php">Analytics</a>
+            <a href="reports.php">Question Reports</a>
+            <a href="audit.php">Audit</a>
+            <a href="exports.php" class="active">Exports</a>
+            <a href="settings.php">Settings</a>
+        </nav>
+
         <div class="settings-grid">
             <div class="quiz-card settings-card">
                 <h2>Attempts</h2>

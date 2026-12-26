@@ -46,8 +46,15 @@
         var list = get();
 
         if (!list.length) {
-            box.innerHTML = '<p class="table-empty">No locally played quizzes yet. Finish a quiz or mode to see it here.</p>' +
-                '<button type="button" id="recentClear" class="btn btn-ghost btn-sm hidden">Clear local history</button>';
+            QuizUI.render(box, {
+                kind: 'empty',
+                title: 'No locally played quizzes yet',
+                message: 'Finish a quiz or mode to see it here.',
+                actions: [
+                    { label: 'Browse categories', href: 'dashboard.php#categories' },
+                    { label: 'Play a practice quiz', href: 'modes.php?mode=practice', variant: 'secondary' }
+                ]
+            });
             return;
         }
 

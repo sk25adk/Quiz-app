@@ -38,10 +38,35 @@
         });
     }
 
-    window.Forms = { setError, clearError, validate, bindClear };
+    function markRequired() {
+        document.querySelectorAll('input[required], select[required], textarea[required]').forEach(function (el) {
+            if (el.dataset.requiredMark === '1') return;
+            var label = null;
+            if (el.id) {
+                var labels = document.querySelectorAll('label[for="' + el.id + '"]');
+                if (labels.length) label = labels[0];
+            }
+            if (!label && el.form) {
+                var labels = el.form.querySelectorAll('label');
+                for (var i = 0; i < labels.length; i++) {
+                    if (labels[i].contains(el)) { label = labels[i]; break; }
+                }
+            }
+            if (!label) return;
+            var mark = document.createElement('span');
+            mark.className = 'required-mark';
+            mark.setAttribute('aria-hidden', 'true');
+            mark.textContent = ' *';
+            label.appendChild(mark);
+            el.dataset.requiredMark = '1';
+        });
+    }
+
+    window.Forms = { setError, clearError, validate, bindClear, markRequired };
 
     document.querySelectorAll('input[type="number"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'numeric'); });
     document.querySelectorAll('input[type="email"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'email'); });
     document.querySelectorAll('input[type="url"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'url'); });
     document.querySelectorAll('input[type="tel"]').forEach(function (el) { if (!el.getAttribute('inputmode')) el.setAttribute('inputmode', 'tel'); });
+    markRequired();
 })();

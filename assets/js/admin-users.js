@@ -8,6 +8,24 @@
 
     var usersCache = [];
     var searchTimer = null;
+    var paginationEl = document.getElementById('usersPagination');
+    var currentPage = 1;
+    var perPage = 25;
+    var totalPages = 1;
+
+    function renderUsersPagination(total) {
+        if (!paginationEl) return;
+        var html = '';
+        html += '<button type="button" class="btn btn-ghost btn-sm" id="usersPrev"' + (currentPage <= 1 ? ' disabled' : '') + '>Prev</button>';
+        html += '<span class="pagination-info">Page ' + currentPage + ' of ' + totalPages + ' · ' + total + ' user' + (total === 1 ? '' : 's') + '</span>';
+        html += '<button type="button" class="btn btn-ghost btn-sm" id="usersNext"' + (currentPage >= totalPages ? ' disabled' : '') + '>Next</button>';
+        paginationEl.innerHTML = html;
+
+        var prev = document.getElementById('usersPrev');
+        var next = document.getElementById('usersNext');
+        if (prev) prev.addEventListener('click', function () { if (currentPage > 1) { currentPage--; loadUsers(); } });
+        if (next) next.addEventListener('click', function () { if (currentPage < totalPages) { currentPage++; loadUsers(); } });
+    }
 
     function showAlert(msg, type) {
         if (window.showToast) { window.showToast(msg, type); return; }
@@ -26,6 +44,8 @@
         var filter = filterSelect.value || 'all';
         if (q !== '') params.set('q', q);
         if (filter !== 'all') params.set('filter', filter);
+        params.set('page', String(currentPage));
+        params.set('per_page', String(perPage));
 
         var url = '../api/admin/users.php' + (params.toString() ? '?' + params.toString() : '');
 
@@ -33,10 +53,13 @@
             .then(function (res) {
                 usersCache = res.users || [];
                 var total = res.total != null ? res.total : usersCache.length;
+                totalPages = Math.max(1, Math.ceil(total / perPage));
+                currentPage = res.pagination ? res.pagination.page : currentPage;
                 countLabel.textContent = total + (total === 1 ? ' user' : ' users');
 
                 if (!usersCache.length) {
                     tbody.innerHTML = '<tr><td colspan="7" class="table-empty">No users match your search.</td></tr>';
+                    renderUsersPagination(total);
                     return;
                 }
 
@@ -73,10 +96,12 @@
                         '</tr>'
                     );
                 }).join('');
+                renderUsersPagination(total);
             })
             .catch(function (err) {
                 showAlert(err.message, 'error');
                 tbody.innerHTML = '<tr><td colspan="7" class="table-empty">Could not load users.</td></tr>';
+                if (paginationEl) paginationEl.innerHTML = '';
             });
     }
 
@@ -132,18 +157,17 @@
                         showAlert('Deleted user "' + u.username + '".', 'success');
                     }
                     loadUsers();
-                })
-                .catch(function (err) {
+                }).catch(function (err) {
                     showAlert(err.message, 'error');
                     btn.disabled = false;
                 });
         });
     });
 
-    filterSelect.addEventListener('change', loadUsers);
+    filterSelect.addEventListener('change', function () { currentPage = 1; loadUsers(); });
     searchInput.addEventListener('input', function () {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(loadUsers, 220);
+        searchTimer = setTimeout(function () { currentPage = 1; loadUsers(); }, 220);
     });
     if (refreshBtn) {
         refreshBtn.addEventListener('click', loadUsers);

@@ -68,6 +68,24 @@
     var categoriesCache = [];
     var questionsCache = [];
     var searchTimer = null;
+    var paginationEl = document.getElementById('questionsPagination');
+    var currentPage = 1;
+    var perPage = 25;
+    var totalPages = 1;
+
+    function renderQuestionsPagination(total) {
+        if (!paginationEl) return;
+        var html = '';
+        html += '<button type="button" class="btn btn-ghost btn-sm" id="qPrev"' + (currentPage <= 1 ? ' disabled' : '') + '>Prev</button>';
+        html += '<span class="pagination-info">Page ' + currentPage + ' of ' + totalPages + ' · ' + total + ' question' + (total === 1 ? '' : 's') + '</span>';
+        html += '<button type="button" class="btn btn-ghost btn-sm" id="qNext"' + (currentPage >= totalPages ? ' disabled' : '') + '>Next</button>';
+        paginationEl.innerHTML = html;
+
+        var prev = document.getElementById('qPrev');
+        var next = document.getElementById('qNext');
+        if (prev) prev.addEventListener('click', function () { if (currentPage > 1) { currentPage--; loadQuestions(); } });
+        if (next) next.addEventListener('click', function () { if (currentPage < totalPages) { currentPage++; loadQuestions(); } });
+    }
 
     function showPageAlert(msg, type) {
         if (window.showToast) { window.showToast(msg, type); return; }
@@ -133,16 +151,21 @@
     function loadQuestions() {
         updateExportLinks();
         var params = buildQueryParams();
+        params.set('page', String(currentPage));
+        params.set('per_page', String(perPage));
         var url = '../api/admin/questions.php' + (params.toString() ? '?' + params.toString() : '');
 
         QuizAPI.get(url)
             .then(function (res) {
                 questionsCache = res.questions || [];
                 var total = res.total != null ? res.total : questionsCache.length;
+                totalPages = Math.max(1, Math.ceil(total / perPage));
+                currentPage = res.pagination ? res.pagination.page : currentPage;
                 countLabel.textContent = total + (total === 1 ? ' question' : ' questions');
 
                 if (!questionsCache.length) {
                     tbody.innerHTML = '<tr><td colspan="6" class="table-empty">No questions match your filters.</td></tr>';
+                    renderQuestionsPagination(total);
                     return;
                 }
 
@@ -174,10 +197,12 @@
                     );
                 }).join('');
                 updateBulkSelected();
+                renderQuestionsPagination(total);
             })
             .catch(function (err) {
                 showPageAlert(err.message, 'error');
                 tbody.innerHTML = '<tr><td colspan="6" class="table-empty">Could not load questions.</td></tr>';
+                if (paginationEl) paginationEl.innerHTML = '';
             });
     }
 
@@ -487,11 +512,11 @@
             });
     });
 
-    filterCat.addEventListener('change', loadQuestions);
-    filterDiff.addEventListener('change', loadQuestions);
+    filterCat.addEventListener('change', function () { currentPage = 1; loadQuestions(); });
+    filterDiff.addEventListener('change', function () { currentPage = 1; loadQuestions(); });
     searchInput.addEventListener('input', function () {
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(loadQuestions, 220);
+        searchTimer = setTimeout(function () { currentPage = 1; loadQuestions(); }, 220);
     });
 
     document.getElementById('newQuestionBtn').addEventListener('click', function () { openQuestionModal(null); });

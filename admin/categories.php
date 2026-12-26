@@ -29,6 +29,9 @@ require_once __DIR__ . '/../includes/header.php';
             <a href="questions.php">Questions</a>
             <a href="users.php">Users</a>
             <a href="analytics.php">Analytics</a>
+            <a href="reports.php">Question Reports</a>
+            <a href="audit.php">Audit</a>
+            <a href="exports.php">Exports</a>
             <a href="settings.php">Settings</a>
         </nav>
 

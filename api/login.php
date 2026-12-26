@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../config/rate_limit.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'error' => 'Method not allowed.'], 405);
@@ -19,10 +20,20 @@ if ($identifier === '' || $password === '') {
     jsonResponse(['success' => false, 'error' => 'Please enter your username/email and password.'], 400);
 }
 
+$rateKey = 'login:' . strtolower($identifier);
+$rate = rate_limit_check($rateKey, 5, 900);
+if (!$rate['allowed']) {
+    jsonResponse([
+        'success'    => false,
+        'error'      => 'Too many failed login attempts. Please wait a few minutes and try again.',
+        'retry_after'=> (int)$rate['retry_after'],
+    ], 429);
+}
+
 try {
     $pdo = getDB();
     $stmt = $pdo->prepare(
-        'SELECT id, username, email, password_hash, role, is_suspended FROM users WHERE email = :id_email OR username = :id_user LIMIT 1'
+        'SELECT id, username, email, password_hash, role, is_suspended, two_factor_enabled FROM users WHERE email = :id_email OR username = :id_user LIMIT 1'
     );
     $stmt->execute([
         ':id_email' => strtolower($identifier),
@@ -39,6 +50,18 @@ try {
     }
 
     $role = isset($user['role']) && $user['role'] === 'admin' ? 'admin' : 'user';
+
+    if ((int)$user['two_factor_enabled'] === 1) {
+        session_regenerate_id(true);
+        $_SESSION['pending_2fa_user_id'] = (int)$user['id'];
+        jsonResponse([
+            'success'      => false,
+            'two_factor_required' => true,
+            'message'      => 'Enter the two-factor code from your authenticator app.',
+        ]);
+    }
+
+    rate_limit_reset($rateKey);
 
     session_regenerate_id(true);
     $_SESSION['user_id']  = (int)$user['id'];

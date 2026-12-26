@@ -46,12 +46,24 @@ require_once __DIR__ . '/../includes/header.php';
   <div class="container">
     <div class="dash-welcome">
       <div>
-        <span class="pill">Admin</span>
+        <span class="pill pill-admin">Admin Console</span>
         <h1>Question Reports</h1>
         <p>Review flagged questions and mark them resolved or dismissed.</p>
       </div>
       <a href="index.php" class="btn btn-secondary">Back to Dashboard</a>
     </div>
+
+    <nav class="admin-tabs" aria-label="Admin sections">
+            <a href="index.php">Overview</a>
+            <a href="categories.php">Categories</a>
+            <a href="questions.php">Questions</a>
+            <a href="users.php">Users</a>
+            <a href="analytics.php">Analytics</a>
+            <a href="reports.php" class="active">Question Reports</a>
+            <a href="audit.php">Audit</a>
+            <a href="exports.php">Exports</a>
+            <a href="settings.php">Settings</a>
+        </nav>
 
     <div class="tabs" style="margin:1rem 0;">
       <a class="btn btn-sm <?= $status === 'open' ? 'btn-primary' : 'btn-ghost' ?>" href="reports.php?status=open">Open</a>

@@ -1431,3 +1431,112 @@ Here’s a comprehensive add-on roadmap for the Quiz app (PHP 8 + MySQL/MariaDB 
 - `mail()` is unreliable; use SMTP (PHPMailer) for verification/reset/notifications.
 - Uploads need strict validation and storage outside sensitive webroots; image resize via GD/Imagick if available.
 - Keep backups and monitor disk/MySQL limits; avoid heavy real-time (prefer polling).
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### Beginner — Visual foundations
+
+1. Adopt a spacing scale (4/8px) and standardize padding/gaps in the header, dashboard, quiz, forms, and cards.
+2. Define a type scale (H1–H3, body, small, caption) with consistent line-heights and limited font weights.
+3. Standardize color roles: primary, secondary, success, warning, danger, neutrals; use them consistently in buttons, badges, stats, and alerts, and check contrast.
+4. Build a button/link system with consistent sizes and clear hover, active, focus, and disabled states.
+5. Improve forms: always-visible labels, required indicators, matching input/select heights, inline errors, and success states.
+6. Unify cards/surfaces: consistent radius, borders, shadow, and padding; distinguish clickable cards from static ones.
+7. Polish the header/nav: alignment, active-link indicator, sticky header with subtle shadow on scroll, and mobile menu closing after navigation.
+8. Redesign dashboard stats: equal-height cards, aligned labels/values, consistent formatting (%, commas), and skeleton loading instead of dashes.
+9. Improve the quiz screen: readable max-width/line length, consistent question typography, and equal-height option buttons with clear selected/focus/disabled states.
+10. Create consistent empty, loading, and error states with useful actions and icons.
+
+### Intermediate — Consistency, feedback, responsive, accessibility
+
+1. Extract CSS design tokens (color, spacing, radius, shadow, typography) and replace hardcoded values across the app.
+2. Run a cross-page consistency audit: dashboard, quiz, profile, leaderboard, auth, and admin; align headers, cards, tables, modals, and toasts.
+3. Do a mobile-first responsive pass: drawer nav, 44px tap targets, no horizontal scroll, stacked quiz layout, and tables that become cards or scroll gracefully; test 360/768/1024px.
+4. Strengthen accessibility: visible focus, skip link, keyboard-operable menus/modals, `aria-live` for toasts/results, labels/errors, contrast, and reduced-motion support.
+5. Polish loading/transition UX: skeletons, button loading states, purposeful transitions, no layout shift, and respect for reduced motion.
+6. Improve results/review UX: clear score summary/pass-fail, correct/incorrect answer states, grouped explanations, scroll indicators, and print/PDF styling.
+7. Upgrade data visualization: mastery bars, trend chart axes/labels/responsiveness/tooltips, leaderboard highlights, and consistent colors/units.
+8. Improve admin tables: sticky headers, sortable columns with indicators, pagination/per-page controls, selection counts, accessible row actions, and responsive cards.
+9. Clarify navigation/info architecture: page headers, back actions, consistent search/filter/sort, active states, and empty-filter results.
+10. Refine feedback and errors: toast placement/stack/dismiss, form validation summaries, retry actions, offline/PWA banners, and consistent confirmation dialogs.
+
+### Advanced — Design system, performance, personalization, deep UX
+
+1. Build a lightweight design system/component library with tokens, components, states, and usage notes; migrate pages incrementally.
+2. Harden theming: contrast-safe light/dark, smooth theme transitions, system-default/persisted preference, color-blind-safe charts, and no flash of the wrong theme.
+3. Create accessible, responsive data visualizations for trends, mastery, and leaderboards, including legends/tooltips and motion-safe animations.
+4. Add purposeful micro-interactions: hover/focus/press feedback, page transitions, reduced-motion handling, and consistent easing/duration without jitter or shift.
+5. Deepen quiz UX: progress/time warnings, flag/review flows, answer review, keyboard shortcuts, autosave/dirty-guard, exit confirmations, and question navigation.
+6. Design onboarding and engagement UX: first-run guidance/sample content, progressive disclosure, and motivational feedback (streaks/quests/badges) without clutter.
+7. Improve performance-perceived UX: image/font optimization, lazy loading, skeleton-vs-spinner decisions, caching/offline PWA, and Core Web Vitals.
+8. Do an accessibility deep dive: screen-reader flows, focus management in modals/drawers, accessible tables/charts, 200% zoom/text resize, and RTL/i18n layout.
+9. Upgrade admin UX: dense/comfortable modes, bulk selection with undo, audit/export feedback, role-based actions, and scalable search/filters/pagination.
+10. Establish a measurement/iteration loop: usability tests, privacy-conscious analytics/events, before/after metrics, prioritization matrix, and a design review checklist.
+
+Start with Beginner 1–5, then Intermediate 3–5; verify each change on desktop and mobile with keyboard-only use before moving on.

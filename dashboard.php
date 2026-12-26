@@ -5,7 +5,7 @@ requireLoginPage();
 $user = getCurrentUser();
 $pageTitle = 'Dashboard — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/dashboard.js?v=8'];
+$pageScripts = ['assets/js/dashboard.js?v=10'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -28,24 +28,25 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <div class="stats-grid" id="userStats">
+        <div class="stats-grid" id="userStats" aria-busy="true" aria-live="polite">
             <div class="stat-card">
                 <span class="stat-label" data-i18n="dashboard.stats.quizzes">Quizzes Played</span>
-                <strong class="stat-value" id="statAttempts">—</strong>
+                <strong class="stat-value" id="statAttempts"><span class="skeleton skeleton-value" aria-hidden="true"></span></strong>
             </div>
             <div class="stat-card">
                 <span class="stat-label" data-i18n="dashboard.stats.average">Average Score</span>
-                <strong class="stat-value" id="statAverage">—</strong>
+                <strong class="stat-value" id="statAverage"><span class="skeleton skeleton-value" aria-hidden="true"></span></strong>
             </div>
             <div class="stat-card">
                 <span class="stat-label" data-i18n="dashboard.stats.best">Best Score</span>
-                <strong class="stat-value" id="statBest">—</strong>
+                <strong class="stat-value" id="statBest"><span class="skeleton skeleton-value" aria-hidden="true"></span></strong>
             </div>
             <div class="stat-card">
                 <span class="stat-label" data-i18n="dashboard.stats.correct">Correct Answers</span>
-                <strong class="stat-value" id="statCorrect">—</strong>
+                <strong class="stat-value" id="statCorrect"><span class="skeleton skeleton-value" aria-hidden="true"></span></strong>
             </div>
-</div>
+        </div>
+        <div id="statsState" class="hidden" style="margin-top: var(--space-3);"></div>
 
         <div class="section-head" style="margin-top: 1.5rem;">
             <div>
@@ -94,7 +95,7 @@ require_once __DIR__ . '/includes/header.php';
             </a>
         </div>
 
-        <div class="section-head" style="margin-top: 2.5rem;">
+        <div class="section-head" id="categories" style="margin-top: 2.5rem;">
             <div>
                 <h2 data-i18n="dashboard.choose_category">Choose a Category</h2>
                 <p data-i18n="dashboard.choose_category_sub">Every attempt is saved to your profile and counted on the leaderboard.</p>
@@ -115,23 +116,46 @@ require_once __DIR__ . '/includes/header.php';
             </div>
             <a href="leaderboard.php" class="btn btn-secondary btn-sm" data-i18n="dashboard.view_leaderboard">View Leaderboard</a>
         </div>
-        <div class="table-card">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Category</th>
-                        <th>Score</th>
-                        <th>Accuracy</th>
-                        <th>Time</th>
-                        <th>Date</th>
-                    </tr>
-                </thead>
-                <tbody id="historyBody">
-                    <tr><td colspan="5" class="table-empty">Loading your recent attempts…</td></tr>
-                </tbody>
-            </table>
-            <div id="historyPagination" class="pagination"></div>
+        <div id="historyTableWrap">
+            <div class="table-card">
+                <table class="data-table" aria-busy="true">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Score</th>
+                            <th>Accuracy</th>
+                            <th>Time</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyBody">
+                        <tr aria-hidden="true">
+                            <td><span class="skeleton skeleton-line" style="width:70%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:55%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:45%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:35%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:60%"></span></td>
+                        </tr>
+                        <tr aria-hidden="true">
+                            <td><span class="skeleton skeleton-line" style="width:65%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:50%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:40%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:30%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:55%"></span></td>
+                        </tr>
+                        <tr aria-hidden="true">
+                            <td><span class="skeleton skeleton-line" style="width:75%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:55%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:45%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:35%"></span></td>
+                            <td><span class="skeleton skeleton-line" style="width:60%"></span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div id="historyPagination" class="pagination"></div>
+            </div>
         </div>
+        <div id="historyState" class="hidden" style="margin-top: var(--space-3);"></div>
     </div>
 </section>
 

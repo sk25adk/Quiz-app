@@ -18,14 +18,80 @@
     </button>
     <script>
         (function () {
-            var toggle = document.getElementById('navToggle');
-            var links = document.getElementById('navLinks');
-            if (toggle && links) {
-                toggle.addEventListener('click', function () {
-                    var open = links.classList.toggle('open');
-                    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-                });
+var toggle = document.getElementById('navToggle');
+    var links = document.getElementById('navLinks');
+    var scrim = document.getElementById('navScrim');
+    var closeBtn = document.getElementById('navClose');
+    var mobileQuery = window.matchMedia('(max-width: 900px)');
+    if (toggle && links) {
+        function isOpen() { return links.classList.contains('open'); }
+        function syncInert() {
+            if (!mobileQuery.matches) {
+                if ('inert' in links) links.inert = false;
+                return;
             }
+            if ('inert' in links) links.inert = !isOpen();
+        }
+        function openNav() {
+            links.classList.add('open');
+            toggle.setAttribute('aria-expanded', 'true');
+            if (scrim) scrim.classList.add('show');
+            document.body.classList.add('nav-drawer-open');
+            syncInert();
+            if (closeBtn) closeBtn.focus();
+        }
+        function closeNav(returnFocus) {
+            links.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+            if (scrim) scrim.classList.remove('show');
+            document.body.classList.remove('nav-drawer-open');
+            syncInert();
+            if (returnFocus && toggle) toggle.focus();
+        }
+        function trapFocus(e) {
+            var focusables = Array.prototype.slice.call(links.querySelectorAll('a[href], button:not([disabled]), select, input, textarea'));
+            if (!focusables.length) return;
+            var first = focusables[0];
+            var last = focusables[focusables.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        }
+        toggle.addEventListener('click', function () {
+            if (isOpen()) closeNav(false);
+            else openNav();
+        });
+        if (closeBtn) closeBtn.addEventListener('click', function () { closeNav(true); });
+        links.querySelectorAll('a').forEach(function (link) {
+            link.addEventListener('click', function () { closeNav(false); });
+        });
+        document.addEventListener('click', function (e) {
+            if (!isOpen()) return;
+            if (scrim && e.target === scrim) { closeNav(true); return; }
+            if (!links.contains(e.target) && !toggle.contains(e.target)) closeNav(false);
+        });
+        document.addEventListener('keydown', function (e) {
+            if (!isOpen()) return;
+            if (e.key === 'Escape') { e.preventDefault(); closeNav(true); }
+            else if (e.key === 'Tab') trapFocus(e);
+        });
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 900 && isOpen()) closeNav(false);
+            syncInert();
+        });
+        syncInert();
+    }
+            var navbar = document.querySelector('.navbar');
+            function updateNavbarScroll() {
+                if (navbar) navbar.classList.toggle('is-scrolled', window.scrollY > 8);
+            }
+            window.addEventListener('scroll', updateNavbarScroll, { passive: true });
+            window.addEventListener('resize', updateNavbarScroll);
+            updateNavbarScroll();
             var themeBtn = document.getElementById('themeToggle');
             if (themeBtn) {
                 function syncThemeIcon() {
@@ -92,14 +158,15 @@
         </div>
       </div>
     </div>
-    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/api.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/api.js?v=2"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/state.js?v=2"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/i18n.js?v=2"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/rich-question.js?v=7"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/forms.js"></script>
-    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/recent.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/recent.js?v=2"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/bookmarks.js"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/sound.js"></script>
-    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/confetti.js"></script>
+    <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/confetti.js?v=2"></script>
     <script src="<?= e(isset($basePath) ? $basePath : '') ?>assets/js/shortcuts.js"></script>
     <?php if (isset($pageScripts) && is_array($pageScripts)): ?>
         <?php foreach ($pageScripts as $src): ?>

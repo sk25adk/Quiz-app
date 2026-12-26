@@ -3,7 +3,7 @@ require_once __DIR__ . '/config/auth.php';
 
 $pageTitle = 'QuizVerse — Master HTML, CSS, JavaScript & More';
 $activePage = 'home';
-$pageScripts = ['assets/js/home.js'];
+$pageScripts = ['assets/js/home.js?v=2'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 

@@ -74,10 +74,19 @@
         raf = requestAnimationFrame(frame);
     }
 
+    function stop() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = null;
+        parts = [];
+        running = false;
+        if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
     function syncButton() {
         var btn = document.getElementById('confettiToggle');
         if (!btn) return;
         btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        btn.setAttribute('aria-label', enabled ? 'Turn confetti off' : 'Turn confetti on');
         btn.title = enabled ? 'Turn confetti off' : 'Turn confetti on';
     }
 
@@ -87,7 +96,7 @@
             enabled = !enabled;
             try { localStorage.setItem('qv_confetti', enabled ? '1' : '0'); } catch (e) {}
             syncButton();
-            if (enabled) launch();
+            if (enabled) launch(); else stop();
         });
         syncButton();
     }
@@ -95,6 +104,11 @@
     window.QuizConfetti = {
         trigger: function () { if (enabled) launch(); },
         isEnabled: function () { return enabled; },
-        setEnabled: function (v) { enabled = !!v; try { localStorage.setItem('qv_confetti', enabled ? '1' : '0'); } catch (e) {} syncButton(); }
+        setEnabled: function (v) {
+            enabled = !!v;
+            try { localStorage.setItem('qv_confetti', enabled ? '1' : '0'); } catch (e) {}
+            syncButton();
+            if (enabled) launch(); else stop();
+        }
     };
 })();

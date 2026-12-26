@@ -3,7 +3,7 @@ require_once __DIR__ . '/config/auth.php';
 
 $pageTitle = 'Leaderboard — QuizVerse';
 $activePage = 'leaderboard';
-$pageScripts = ['assets/js/leaderboard.js?v=6'];
+$pageScripts = ['assets/js/leaderboard.js?v=10'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -30,23 +30,30 @@ require_once __DIR__ . '/includes/header.php';
             </div>
         </div>
 
-        <div class="table-card">
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Rank</th>
-                        <th>Player</th>
-                        <th>Category</th>
-                        <th>Score</th>
-                        <th>Attempts</th>
-                        <th>Best / Avg Time</th>
-                    </tr>
-                </thead>
-                <tbody id="leaderboardBody">
-                    <tr><td colspan="6" class="table-empty">Loading leaderboard…</td></tr>
-                </tbody>
-            </table>
+        <div id="leaderboardTableWrap">
+            <div class="table-card">
+                <table class="data-table" aria-busy="true">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Player</th>
+                            <th>Category</th>
+                            <th>Score</th>
+                            <th>Attempts</th>
+                            <th>Best / Avg Time</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboardBody">
+                        <tr aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line" style="width:80%;height:1rem"></span></td></tr>
+                        <tr aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line" style="width:65%;height:1rem"></span></td></tr>
+                        <tr aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line" style="width:90%;height:1rem"></span></td></tr>
+                        <tr aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line" style="width:70%;height:1rem"></span></td></tr>
+                        <tr aria-hidden="true"><td colspan="6"><span class="skeleton skeleton-line" style="width:85%;height:1rem"></span></td></tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
+        <div id="leaderboardState" class="hidden" style="margin-top: var(--space-3);"></div>
     </div>
 </section>
 

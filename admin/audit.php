@@ -50,7 +50,7 @@ function auditDetail($raw) {
     if (!$raw) return '';
     $decoded = json_decode((string)$raw, true);
     if (json_last_error() === JSON_ERROR_NONE) {
-        $pretty = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLICES | JSON_UNESCAPED_UNICODE);
+        $pretty = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         return $pretty !== false ? $pretty : (string)$raw;
     }
     return (string)$raw;
@@ -77,6 +77,18 @@ $queryString = http_build_query($query);
                 <a href="index.php" class="btn btn-ghost btn-sm">Back to Dashboard</a>
             </div>
         </div>
+
+        <nav class="admin-tabs" aria-label="Admin sections">
+            <a href="index.php">Overview</a>
+            <a href="categories.php">Categories</a>
+            <a href="questions.php">Questions</a>
+            <a href="users.php">Users</a>
+            <a href="analytics.php">Analytics</a>
+            <a href="reports.php">Question Reports</a>
+            <a href="audit.php" class="active">Audit</a>
+            <a href="exports.php">Exports</a>
+            <a href="settings.php">Settings</a>
+        </nav>
 
         <form class="settings-grid" method="get" action="audit.php">
             <div class="quiz-card settings-card">

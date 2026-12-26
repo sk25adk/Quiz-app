@@ -1,8 +1,9 @@
-const CACHE = 'quizverse-v10';
+const CACHE = 'quizverse-v29';
 const ASSETS = [
   '/Quiz%20app/manifest.json',
   '/Quiz%20app/assets/css/style.css',
   '/Quiz%20app/assets/js/api.js',
+  '/Quiz%20app/assets/js/state.js',
   '/Quiz%20app/assets/js/quiz.js',
   '/Quiz%20app/assets/js/rich-question.js',
   '/Quiz%20app/assets/icons/icons.svg',

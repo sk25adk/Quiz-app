@@ -57,8 +57,16 @@
         return 'pct-low';
     }
 
+    var TOAST_ICONS = {
+        success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 12 5 5L20 6"/></svg>',
+        error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+        info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+        warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>'
+    };
+
     function showToast(message, type) {
         type = type || 'success';
+        if (['success', 'error', 'info', 'warning'].indexOf(type) === -1) type = 'success';
         var container = document.getElementById('toast-container');
         if (!container) {
             container = document.createElement('div');
@@ -70,6 +78,10 @@
         }
         var toast = document.createElement('div');
         toast.className = 'toast toast-' + type;
+        var icon = document.createElement('span');
+        icon.className = 'toast-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = TOAST_ICONS[type] || TOAST_ICONS.info;
         var msg = document.createElement('span');
         msg.className = 'toast-message';
         msg.textContent = message;
@@ -79,9 +91,17 @@
         close.setAttribute('aria-label', 'Dismiss notification');
         close.textContent = '\u00d7';
         close.addEventListener('click', function () { removeToast(toast); });
+        toast.appendChild(icon);
         toast.appendChild(msg);
         toast.appendChild(close);
         container.appendChild(toast);
+        while (container.children.length > 3) {
+            var oldest = container.firstElementChild;
+            if (oldest) {
+                clearTimeout(oldest._timer);
+                oldest.remove();
+            }
+        }
         requestAnimationFrame(function () { toast.classList.add('toast-show'); });
 
         function removeToast(el) {

@@ -16,7 +16,55 @@
     var loginForm = document.getElementById('loginForm');
     if (loginForm) {
         Forms.bindClear(loginForm);
-        loginForm.addEventListener('submit', async function (e) {
+        var twoFactorSection = document.getElementById('twoFactorSection');
+    var twoFactorCode = document.getElementById('twoFactorCode');
+    var verify2faBtn = document.getElementById('verify2faBtn');
+    var backToLoginBtn = document.getElementById('backToLoginBtn');
+
+    function showTwoFactor() {
+        if (loginForm) loginForm.classList.add('hidden');
+        if (twoFactorSection) twoFactorSection.classList.remove('hidden');
+        if (twoFactorCode) { twoFactorCode.value = ''; twoFactorCode.focus(); }
+    }
+
+    function showLogin() {
+        if (twoFactorSection) twoFactorSection.classList.add('hidden');
+        if (loginForm) loginForm.classList.remove('hidden');
+        var pw = document.getElementById('password');
+        if (pw) pw.value = '';
+        var loginBtn = document.getElementById('loginBtn');
+        if (loginBtn) { loginBtn.disabled = false; loginBtn.textContent = 'Log In'; }
+    }
+
+    if (verify2faBtn) {
+        verify2faBtn.addEventListener('click', async function () {
+            hideAlert();
+            if (!twoFactorCode) return;
+            var code = twoFactorCode.value.trim();
+            if (!code) { showAlert('Enter the 6-digit code.', 'error'); return; }
+            verify2faBtn.disabled = true;
+            try {
+                var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                var csrf = csrfMeta ? csrfMeta.content : '';
+                var res = await fetch('api/two_factor_verify.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ code: code, csrf_token: csrf })
+                });
+                var data = await res.json();
+                if (!data.success) throw new Error(data.error || 'Invalid code.');
+                showAlert('Signed in! Redirecting…', 'success');
+                window.location.href = data.redirect || 'dashboard.php';
+            } catch (err) {
+                showAlert(err.message, 'error');
+                verify2faBtn.disabled = false;
+            }
+        });
+    }
+
+    if (backToLoginBtn) backToLoginBtn.addEventListener('click', showLogin);
+
+    loginForm.addEventListener('submit', async function (e) {
             e.preventDefault();
             hideAlert();
 
@@ -38,17 +86,28 @@
                 return;
             }
 
-            btn.disabled = true;
-            btn.textContent = 'Logging in…';
+            QuizUI.setButtonLoading(btn, true, { label: 'Logging in…' });
 
             try {
-                await QuizAPI.post('api/login.php', { identifier: identifier.value.trim(), password: password.value });
+                var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+                var csrf = csrfMeta ? csrfMeta.content : '';
+                var res = await fetch('api/login.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+                    body: JSON.stringify({ identifier: identifier.value.trim(), password: password.value, csrf_token: csrf })
+                });
+                var data = await res.json();
+                if (data.two_factor_required) {
+                    showTwoFactor();
+                    QuizUI.setButtonLoading(btn, false);
+                    return;
+                }
+                if (!data.success) throw new Error(data.error || 'Login failed.');
                 showAlert('Signed in! Redirecting to your dashboard…', 'success');
                 window.location.href = 'dashboard.php';
             } catch (err) {
                 showAlert(err.message, 'error');
-                btn.disabled = false;
-                btn.textContent = 'Log In';
+                QuizUI.setButtonLoading(btn, false);
             }
         });
     }
@@ -66,6 +125,13 @@
             var confirm = document.getElementById('confirm_password');
             var btn = document.getElementById('registerBtn');
 
+            if (window.PasswordStrength && document.getElementById('passwordStrength')) {
+                password.addEventListener('input', function () {
+                    PasswordStrength.update(password, 'passwordStrength', 'strengthText', 'strengthFill');
+                });
+                PasswordStrength.update(password, 'passwordStrength', 'strengthText', 'strengthFill');
+            }
+
             var ok = true;
             ok = Forms.validate(username, [
                 function (v) { if (!v.trim()) return 'Please enter a username.';
@@ -81,7 +147,8 @@
             ]) && ok;
             ok = Forms.validate(password, [
                 function (v) { if (!v) return 'Please enter a password.';
-                    if (v.length < 6) return 'Password must be at least 6 characters.';
+                    if (window.PasswordStrength) return PasswordStrength.validate(v);
+                    if (v.length < 8) return 'Password must be at least 8 characters.';
                     return ''; }
             ]) && ok;
             ok = Forms.validate(confirm, [
@@ -96,8 +163,7 @@
                 return;
             }
 
-            btn.disabled = true;
-            btn.textContent = 'Creating account…';
+            QuizUI.setButtonLoading(btn, true, { label: 'Creating account…' });
 
             try {
                 await QuizAPI.post('api/register.php', {
@@ -110,8 +176,7 @@
                 window.location.href = 'dashboard.php';
             } catch (err) {
                 showAlert(err.message, 'error');
-                btn.disabled = false;
-                btn.textContent = 'Create Account';
+                QuizUI.setButtonLoading(btn, false);
             }
         });
     }

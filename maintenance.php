@@ -7,13 +7,15 @@ require_once __DIR__ . '/includes/header.php';
 ?>
 <section class="section">
     <div class="container">
-        <div class="quiz-card center-state" style="padding:3rem 1.5rem;">
-            <div class="brand-badge" style="font-size:2.5rem;width:80px;height:80px;margin:0 auto 1rem;">!</div>
-            <h1 style="margin:0 0 .5rem;">We're under maintenance</h1>
-            <p class="text-muted" style="margin:0 0 1.5rem;">
+        <div class="state-card">
+            <div class="state-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h1 class="state-title">We're under maintenance</h1>
+            <p class="state-text">
                 <?= $isAdmin ? 'You are signed in as an admin and can continue.' : 'We\'re making improvements. Please check back shortly.' ?>
             </p>
-            <div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap;">
+            <div class="state-actions">
                 <a href="<?= e(isset($basePath) ? $basePath : '') ?>index.php" class="btn btn-primary">Go to Home</a>
                 <?php if ($isAdmin): ?>
                     <a href="<?= e(isset($basePath) ? $basePath : '') ?>admin/index.php" class="btn btn-secondary">Admin Console</a>

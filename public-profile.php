@@ -83,20 +83,33 @@ try {
 
       <div class="profile-card">
         <h2>Top Scores</h2>
-        <?php if (!$top): ?><p class="table-empty">No attempts yet.</p><?php else: ?>
-          <table class="data-table">
-            <thead><tr><th>Category</th><th>Score</th><th>Accuracy</th><th>Date</th></tr></thead>
-            <tbody>
-              <?php foreach ($top as $t): ?>
-                <tr>
-                  <td><?= e($t['category_name']) ?></td>
-                  <td><?= (int)$t['score'] ?>/<?= (int)$t['total_questions'] ?></td>
-                  <td><span class="pct-pill <?= ((int)$t['percentage'] >= 80 ? 'pct-high' : ((int)$t['percentage'] >= 50 ? 'pct-mid' : 'pct-low')) ?>"><?= (int)$t['percentage'] ?>%</span></td>
-                  <td><?= e(date('M j, Y', strtotime($t['created_at']))) ?></td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
+        <?php if (!$top): ?>
+          <div class="state-card state-card--empty" style="margin:0;">
+            <div class="state-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+            </div>
+            <h3 class="state-title">No attempts yet</h3>
+            <p class="state-text">Finish a quiz to see your top scores here.</p>
+            <div class="state-actions">
+              <a class="btn btn-primary" href="modes.php?mode=practice">Play a quiz</a>
+            </div>
+          </div>
+        <?php else: ?>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Category</th><th>Score</th><th>Accuracy</th><th>Date</th></tr></thead>
+              <tbody>
+                <?php foreach ($top as $t): ?>
+                  <tr>
+                    <td><?= e($t['category_name']) ?></td>
+                    <td><?= (int)$t['score'] ?>/<?= (int)$t['total_questions'] ?></td>
+                    <td><span class="pct-pill <?= ((int)$t['percentage'] >= 80 ? 'pct-high' : ((int)$t['percentage'] >= 50 ? 'pct-mid' : 'pct-low')) ?>"><?= (int)$t['percentage'] ?>%</span></td>
+                    <td><?= e(date('M j, Y', strtotime($t['created_at']))) ?></td>
+                  </tr>
+                <?php endforeach; ?>
+              </tbody>
+            </table>
+          </div>
         <?php endif; ?>
       </div>
     </div>
@@ -110,7 +123,18 @@ try {
           <small><?= e($b['unlocked_at']) ?></small>
         </div>
       <?php endforeach; ?>
-      <?php if (!$badges): ?><p class="table-empty">No badges yet.</p><?php endif; ?>
+      <?php if (!$badges): ?>
+        <div class="state-card state-card--empty">
+          <div class="state-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 14 7 21l5-2 5 2-1.5-7"/></svg>
+          </div>
+          <h3 class="state-title">No badges yet</h3>
+          <p class="state-text">Complete quizzes and hit milestones to unlock your first badge.</p>
+          <div class="state-actions">
+            <a class="btn btn-primary" href="modes.php?mode=practice">Play a quiz</a>
+          </div>
+        </div>
+      <?php endif; ?>
     </div>
   </div>
 </section>

@@ -48,6 +48,7 @@ try {
     }
     $questionIds = array_values(array_unique($questionIds));
     $seed = isset($input['seed']) ? (int)$input['seed'] : null;
+    $answerTimes = (isset($input['answer_times']) && is_array($input['answer_times'])) ? $input['answer_times'] : [];
 
     if (empty($questionIds)) {
         jsonResponse(['success' => false, 'error' => 'No valid questions submitted.'], 400);
@@ -89,6 +90,7 @@ try {
             'question_id'     => $qid,
             'selected_option' => $graded['selected'],
             'is_correct'      => $isCorrect ? 1 : 0,
+            'time_seconds'    => isset($answerTimes[(string)$qid]) ? max(0, (int)$answerTimes[(string)$qid]) : null,
         ];
 
         $reviewOptions = ($shuffle && isset($shuffle['options'])) ? $shuffle['options'] : [
@@ -125,8 +127,8 @@ try {
     $pdo->beginTransaction();
 
     $insertAttempt = $pdo->prepare('
-        INSERT INTO quiz_attempts (user_id, category_id, score, total_questions, percentage, time_taken_seconds)
-        VALUES (:uid, :cid, :score, :total, :pct, :time_taken)
+        INSERT INTO quiz_attempts (user_id, category_id, score, total_questions, percentage, time_taken_seconds, seed)
+        VALUES (:uid, :cid, :score, :total, :pct, :time_taken, :seed)
     ');
     $insertAttempt->execute([
         ':uid'        => $user['id'],
@@ -135,6 +137,7 @@ try {
         ':total'      => $total,
         ':pct'        => $percentage,
         ':time_taken' => $timeTaken,
+        ':seed'       => $seed,
     ]);
 
     $attemptId = (int)$pdo->lastInsertId();
@@ -154,8 +157,8 @@ try {
     }
 
     $insertAns = $pdo->prepare('
-        INSERT INTO quiz_attempt_answers (attempt_id, question_id, selected_option, is_correct)
-        VALUES (:aid, :qid, :sel, :ok)
+        INSERT INTO quiz_attempt_answers (attempt_id, question_id, selected_option, is_correct, time_seconds, answered_at)
+        VALUES (:aid, :qid, :sel, :ok, :time, NOW())
     ');
     foreach ($toInsert as $item) {
         $insertAns->execute([
@@ -163,6 +166,7 @@ try {
             ':qid' => $item['question_id'],
             ':sel' => $item['selected_option'],
             ':ok'  => $item['is_correct'],
+            ':time'=> $item['time_seconds'],
         ]);
     }
 

@@ -24,6 +24,7 @@ try {
         }
         $stmt = $pdo->prepare("
             SELECT
+                u.id AS user_id,
                 u.username,
                 COALESCE(c.name, 'All Categories') AS category_name,
                 COALESCE(c.slug, 'all') AS category_slug,
@@ -44,6 +45,7 @@ try {
     } elseif ($slug !== '' && $slug !== 'all') {
         $stmt = $pdo->prepare('
             SELECT
+                u.id AS user_id,
                 u.username,
                 c.name AS category_name,
                 c.slug AS category_slug,
@@ -62,6 +64,7 @@ try {
     } else {
         $stmt = $pdo->query("
             SELECT
+                u.id AS user_id,
                 u.username,
                 'All Categories' AS category_name,
                 'all' AS category_slug,
@@ -81,6 +84,7 @@ try {
     foreach ($stmt->fetchAll() as $row) {
         $entries[] = [
             'rank'            => $rank++,
+            'user_id'         => (int)$row['user_id'],
             'username'        => (string)$row['username'],
             'category_name'   => (string)$row['category_name'],
             'category_slug'   => (string)$row['category_slug'],

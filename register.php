@@ -10,7 +10,7 @@ if (isLoggedIn()) {
 $registrationOpen = getAppSetting('registration_open', true);
 $pageTitle = 'Create Account — QuizVerse';
 $activePage = 'register';
-$pageScripts = ['assets/js/auth.js'];
+$pageScripts = ['assets/js/password-strength.js?v=1', 'assets/js/auth.js?v=3'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -45,7 +45,11 @@ require_once __DIR__ . '/includes/header.php';
 
                 <div class="form-group">
                     <label for="password">Password</label>
-                    <input type="password" id="password" name="password" placeholder="At least 6 characters" required autocomplete="new-password" aria-describedby="err-password">
+                    <input type="password" id="password" name="password" placeholder="At least 8 characters" required autocomplete="new-password" aria-describedby="err-password">
+                    <div class="strength-meter" id="passwordStrength">
+                        <div class="strength-bar"><span id="strengthFill"></span></div>
+                        <span class="strength-text" id="strengthText">Password strength</span>
+                    </div>
                     <div class="field-error hidden" id="err-password" role="alert"></div>
                 </div>
 
