@@ -12,7 +12,7 @@ if ($categorySlug === '') {
 
 $pageTitle = 'Play Quiz — QuizVerse';
 $activePage = 'dashboard';
-$pageScripts = ['assets/js/quiz.js?v=16'];
+$pageScripts = ['assets/js/quiz.js?v=17'];
 require_once __DIR__ . '/includes/header.php';
 ?>
 
@@ -76,10 +76,23 @@ require_once __DIR__ . '/includes/header.php';
 
                 <div id="questionFeedback" class="feedback-box hidden" aria-live="polite"></div>
 
+                <div class="question-navigator" aria-label="Question navigator">
+                    <div class="question-navigator-head">
+                        <span>Question Navigator</span>
+                        <span id="navigatorSummary">0 answered • 0 flagged</span>
+                    </div>
+                    <div class="quiz-dots question-navigator-grid" id="questionDots"></div>
+                    <div class="navigator-legend">
+                        <span><i class="legend-dot"></i> Unanswered</span>
+                        <span><i class="legend-dot answered"></i> Answered</span>
+                        <span><i class="legend-dot flagged"></i> Flagged</span>
+                        <span><i class="legend-dot current"></i> Current</span>
+                    </div>
+                </div>
+
                 <div class="quiz-controls">
                     <button type="button" class="btn btn-ghost" id="flagBtn" data-i18n="quiz.flag">Flag for review</button>
                     <button type="button" class="btn btn-ghost" id="prevBtn" data-i18n="quiz.previous">Previous</button>
-                    <div class="quiz-dots" id="questionDots"></div>
                     <button type="button" class="btn btn-primary" id="nextBtn" data-i18n="quiz.next">Next</button>
                     <button type="button" class="btn btn-success hidden" id="submitBtn" data-i18n="quiz.submit">Submit Quiz</button>
                 </div>
@@ -160,6 +173,9 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
             </div>
             <div class="review-scroll" id="reviewScroll">
+                <div class="review-scroll-progress" aria-hidden="true"><span id="reviewScrollProgress"></span></div>
+                <div class="review-scroll-edge review-scroll-edge--top" aria-hidden="true"></div>
+                <div class="review-scroll-edge review-scroll-edge--bottom" aria-hidden="true"></div>
                 <div id="reviewList" class="review-list"></div>
             </div>
             <div class="print-only print-footer">QuizVerse result · <span id="printDate"></span></div>
@@ -203,9 +219,11 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="modal-card">
                     <h3 id="reviewModalTitle">Quiz Review</h3>
                     <p id="reviewModalSummary"></p>
+                    <div class="review-modal-filters" id="reviewModalFilters" role="group" aria-label="Filter review questions"></div>
                     <div id="reviewModalList" class="review-list"></div>
                     <div class="modal-actions">
-                        <button type="button" class="btn btn-primary" id="reviewModalClose">Back to Quiz</button>
+                        <button type="button" class="btn btn-primary hidden" id="reviewModalSubmit">Submit quiz</button>
+                        <button type="button" class="btn btn-ghost" id="reviewModalClose">Keep reviewing</button>
                     </div>
                 </div>
             </div>

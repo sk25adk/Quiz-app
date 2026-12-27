@@ -39,6 +39,26 @@ CREATE TABLE IF NOT EXISTS categories (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
+-- Quizzes table (category + difficulty catalog)
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS quizzes (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    category_id INT UNSIGNED NOT NULL,
+    difficulty ENUM('easy', 'medium', 'hard', 'all') NOT NULL DEFAULT 'all',
+    title VARCHAR(120) NOT NULL,
+    description VARCHAR(255) NOT NULL DEFAULT '',
+    level ENUM('beginner', 'intermediate', 'advanced', 'mixed') NOT NULL DEFAULT 'beginner',
+    tags VARCHAR(255) NOT NULL DEFAULT '',
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_quizzes_category
+        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_quiz_category_diff (category_id, difficulty),
+    INDEX idx_quizzes_catalog (is_active, difficulty, level, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
 -- Questions table
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS questions (
@@ -154,6 +174,47 @@ ON DUPLICATE KEY UPDATE
     accent_color = VALUES(accent_color),
     time_limit_seconds = VALUES(time_limit_seconds),
     sort_order = VALUES(sort_order);
+
+INSERT IGNORE INTO quizzes (category_id, difficulty, title, description, level, tags, sort_order)
+SELECT c.id, d.difficulty,
+    CONCAT(c.name, ' — ', CASE d.difficulty
+        WHEN 'all' THEN 'Mixed'
+        WHEN 'easy' THEN 'Easy'
+        WHEN 'medium' THEN 'Medium'
+        ELSE 'Hard'
+    END),
+    CASE d.difficulty
+        WHEN 'all' THEN CONCAT('Mixed questions from the ', c.name, ' category.')
+        ELSE CONCAT('Focused ', d.difficulty, ' questions from the ', c.name, ' category.')
+    END,
+    CASE d.difficulty
+        WHEN 'all' THEN 'mixed'
+        WHEN 'easy' THEN 'beginner'
+        WHEN 'medium' THEN 'intermediate'
+        ELSE 'advanced'
+    END,
+    CASE c.slug
+        WHEN 'html' THEN 'html, semantic, forms, accessibility'
+        WHEN 'css' THEN 'css, flexbox, grid, responsive'
+        WHEN 'javascript' THEN 'javascript, es6, dom, async'
+        WHEN 'php' THEN 'php, pdo, sessions, security'
+        WHEN 'mysql' THEN 'sql, joins, indexes, queries'
+        ELSE c.slug
+    END,
+    c.sort_order * 10 + CASE d.difficulty
+        WHEN 'all' THEN 0
+        WHEN 'easy' THEN 1
+        WHEN 'medium' THEN 2
+        ELSE 3
+    END
+FROM categories c
+CROSS JOIN (
+    SELECT 'all' AS difficulty
+    UNION ALL SELECT 'easy'
+    UNION ALL SELECT 'medium'
+    UNION ALL SELECT 'hard'
+) d
+WHERE c.is_active = 1;
 
 -- --------------------------------------------------------
 -- Seed Questions (10 per category = 50 questions)

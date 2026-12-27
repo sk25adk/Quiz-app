@@ -20,6 +20,7 @@
     var elQuestionMedia = document.getElementById('questionMedia');
     var elOptionsGrid = document.getElementById('optionsGrid');
     var elDots = document.getElementById('questionDots');
+    var navigatorSummaryEl = document.getElementById('navigatorSummary');
 
     var prevBtn = document.getElementById('prevBtn');
     var nextBtn = document.getElementById('nextBtn');
@@ -35,6 +36,10 @@
     var reviewModalList = document.getElementById('reviewModalList');
     var reviewModalSummary = document.getElementById('reviewModalSummary');
     var reviewModalClose = document.getElementById('reviewModalClose');
+    var reviewModalFilters = document.getElementById('reviewModalFilters');
+    var reviewModalSubmit = document.getElementById('reviewModalSubmit');
+    var reviewModalMode = 'review';
+    var reviewModalFilter = 'all';
     var reviewSummaryEl = document.getElementById('reviewSummary');
     var reviewFlaggedEl = document.getElementById('reviewFlagged');
     var reviewTotalEl = document.getElementById('reviewTotal');
@@ -123,21 +128,47 @@
         }
     }
 
+    function hasAnswer(q) {
+        var value = state.answers[String(q.id)];
+        return value !== undefined && value !== null && value !== '';
+    }
+
     function renderDots() {
+        var answeredCount = 0;
+        var flaggedCount = 0;
+
         elDots.innerHTML = state.questions.map(function (q, idx) {
-            var classes = ['q-dot'];
-            if (idx === state.currentIndex) classes.push('active');
-            if (state.answers[String(q.id)]) classes.push('answered');
-            if (state.flagged[String(q.id)]) classes.push('flagged');
-            return '<button type="button" class="' + classes.join(' ') + '" data-idx="' + idx + '" aria-label="Go to question ' + (idx + 1) + '"></button>';
+            var key = String(q.id);
+            var answered = hasAnswer(q);
+            var flagged = !!state.flagged[key];
+            if (answered) answeredCount++;
+            if (flagged) flaggedCount++;
+
+            var classes = ['q-chip'];
+            if (idx === state.currentIndex) classes.push('current');
+            if (answered) classes.push('answered');
+            if (flagged) classes.push('flagged');
+
+            var status = flagged ? 'flagged' : (answered ? 'answered' : 'unanswered');
+            var label = 'Question ' + (idx + 1) + ', ' + status;
+            if (flagged && answered) label += ', answered';
+            if (idx === state.currentIndex) label += ', current';
+
+            return '<button type="button" class="' + classes.join(' ') + '" data-idx="' + idx + '" aria-label="' + QuizAPI.escapeHtml(label) + '">' +
+                (idx + 1) +
+            '</button>';
         }).join('');
 
-        elDots.querySelectorAll('.q-dot').forEach(function (dot) {
+        elDots.querySelectorAll('.q-chip').forEach(function (dot) {
             dot.addEventListener('click', function () {
                 state.currentIndex = parseInt(dot.getAttribute('data-idx'), 10);
                 renderQuestion();
             });
         });
+
+        if (navigatorSummaryEl) {
+            navigatorSummaryEl.textContent = answeredCount + ' answered • ' + flaggedCount + ' flagged';
+        }
     }
 
     function updateFeedback() {
@@ -524,6 +555,7 @@ renderResults(res.result, bm);
         var badge = document.getElementById('passFailBadge');
         badge.className = 'pass-fail ' + (passed ? 'pass' : 'fail');
         badge.textContent = (passed ? '✓ Pass' : '✗ Fail') + ' (pass mark ' + passMark + '%)';
+        badge.dataset.icon = passed ? '✓' : '✗';
 
         lastResult = result;
 
@@ -589,6 +621,7 @@ renderResults(res.result, bm);
                         '<span class="diff-pill diff-' + QuizAPI.escapeHtml(item.difficulty) + '">' +
                             'Q' + index + ' &bull; ' + QuizAPI.escapeHtml(item.difficulty) +
                         '</span>' +
+                        '<span class="review-verdict" aria-hidden="true">' + (item.is_correct ? '✓' : '✗') + '</span>' +
                         '<span class="review-status">' + statusLabel + '</span>' +
                     '</div>' +
                     '<p class="review-q">' + QuizAPI.escapeHtml(item.question_text) + '</p>' +
@@ -736,6 +769,21 @@ renderResults(res.result, bm);
         if (backToTop) backToTop.addEventListener('click', function () {
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
+
+        var reviewScroll = document.getElementById('reviewScroll');
+        var reviewScrollProgress = document.getElementById('reviewScrollProgress');
+        function updateReviewScroll() {
+            if (!reviewScroll) return;
+            var max = reviewScroll.scrollHeight - reviewScroll.clientHeight;
+            var pct = max > 0 ? Math.round((reviewScroll.scrollTop / max) * 100) : 100;
+            if (reviewScrollProgress) reviewScrollProgress.style.width = pct + '%';
+            reviewScroll.classList.toggle('review-scroll--at-top', reviewScroll.scrollTop <= 1);
+            reviewScroll.classList.toggle('review-scroll--at-bottom', reviewScroll.scrollTop >= max - 1);
+        }
+        if (reviewScroll) {
+            reviewScroll.addEventListener('scroll', updateReviewScroll, { passive: true });
+            updateReviewScroll();
+        }
 
         showSection(elResults);
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -893,7 +941,11 @@ renderResults(res.result, bm);
     });
 
     submitBtn.addEventListener('click', function () {
-        submitQuiz(false);
+        if (reviewModal) {
+            openReview('submit');
+        } else {
+            submitQuiz(false);
+        }
     });
 
     retryBtn.addEventListener('click', loadQuiz);
@@ -981,46 +1033,117 @@ renderResults(res.result, bm);
         submitQuiz(false, true);
     });
 
-    // Full review modal
-    function openReview() {
-        if (!reviewModal) return;
-        var total = state.questions.length;
-        var answered = Object.keys(state.answers).length;
-        var flagged = Object.keys(state.flagged).length;
-        if (reviewModalSummary) {
-            reviewModalSummary.textContent = 'Answered ' + answered + ' of ' + total + ' • Flagged ' + flagged + ' • Unanswered ' + (total - answered) + '.';
+    // Review modal with filters and optional submit action
+    function reviewItemHtml(q, idx) {
+        var key = String(q.id);
+        var answered = hasAnswer(q);
+        var flagged = !!state.flagged[key];
+        var isCurrent = idx === state.currentIndex;
+        var status = flagged ? (answered ? 'Answered • Flagged' : 'Flagged') : (answered ? 'Answered' : 'Unanswered');
+        var cls = flagged ? 'wrong' : (answered ? 'correct' : '');
+
+        return (
+            '<div class="review-item ' + cls + '">' +
+                '<div class="review-top">' +
+                    '<span class="diff-pill">Q' + (idx + 1) + ' &bull; ' + QuizAPI.escapeHtml(q.difficulty) + '</span>' +
+                    '<span class="review-status">' + status + (isCurrent ? ' • Current' : '') + '</span>' +
+                '</div>' +
+                '<p class="review-q">' + QuizAPI.escapeHtml(q.question_text) + '</p>' +
+                '<button type="button" class="btn btn-ghost btn-sm review-jump" data-idx="' + idx + '">Jump to question</button>' +
+            '</div>'
+        );
+    }
+
+    function renderReviewModalList(filter) {
+        if (!reviewModalList) return;
+
+        var items = state.questions.map(function (q, idx) {
+            var key = String(q.id);
+            var answered = hasAnswer(q);
+            var flagged = !!state.flagged[key];
+
+            if (filter === 'answered' && !answered) return '';
+            if (filter === 'unanswered' && answered) return '';
+            if (filter === 'flagged' && !flagged) return '';
+            return reviewItemHtml(q, idx);
+        }).join('');
+
+        if (!items) {
+            items = '<div class="review-empty">No questions in this filter.</div>';
         }
-        if (reviewModalList) {
-            reviewModalList.innerHTML = state.questions.map(function (q, idx) {
-                var key = String(q.id);
-                var isAnswered = !!state.answers[key];
-                var isFlagged = !!state.flagged[key];
-                var isCurrent = idx === state.currentIndex;
-                var status = isFlagged ? 'Flagged' : (isAnswered ? 'Answered' : 'Unanswered');
-                var cls = isFlagged ? 'wrong' : (isAnswered ? 'correct' : '');
-                return (
-                    '<div class="review-item ' + cls + '">' +
-                        '<div class="review-top">' +
-                            '<span class="diff-pill">Q' + (idx + 1) + ' &bull; ' + QuizAPI.escapeHtml(q.difficulty) + '</span>' +
-                            '<span class="review-status">' + status + (isCurrent ? ' • Current' : '') + '</span>' +
-                        '</div>' +
-                        '<p class="review-q">' + QuizAPI.escapeHtml(q.question_text) + '</p>' +
-                        '<button type="button" class="btn btn-ghost btn-sm review-jump" data-idx="' + idx + '">Jump to question</button>' +
-                    '</div>'
-                );
-            }).join('');
-            reviewModalList.querySelectorAll('.review-jump').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    state.currentIndex = parseInt(btn.getAttribute('data-idx'), 10);
-                    reviewModal.classList.add('hidden');
-                    renderQuestion();
-                });
+
+        reviewModalList.innerHTML = items;
+        reviewModalList.querySelectorAll('.review-jump').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                state.currentIndex = parseInt(btn.getAttribute('data-idx'), 10);
+                if (reviewModal) reviewModal.classList.add('hidden');
+                renderQuestion();
             });
+        });
+    }
+
+    function buildReviewModalFilters(answered, unanswered, flagged) {
+        if (!reviewModalFilters) return;
+
+        var filters = [
+            { key: 'all', label: 'All', count: state.questions.length },
+            { key: 'answered', label: 'Answered', count: answered },
+            { key: 'unanswered', label: 'Unanswered', count: unanswered },
+            { key: 'flagged', label: 'Flagged', count: flagged }
+        ];
+
+        reviewModalFilters.innerHTML = filters.map(function (filter) {
+            return '<button type="button" class="filter-chip' + (filter.key === reviewModalFilter ? ' active' : '') + '" data-filter="' + filter.key + '" aria-pressed="' + (filter.key === reviewModalFilter) + '">' +
+                filter.label +
+                '<span class="count">' + filter.count + '</span>' +
+            '</button>';
+        }).join('');
+
+        reviewModalFilters.querySelectorAll('.filter-chip').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                reviewModalFilter = btn.getAttribute('data-filter');
+                reviewModalFilters.querySelectorAll('.filter-chip').forEach(function (other) {
+                    var active = other === btn;
+                    other.classList.toggle('active', active);
+                    other.setAttribute('aria-pressed', active ? 'true' : 'false');
+                });
+                renderReviewModalList(reviewModalFilter);
+            });
+        });
+    }
+
+    function openReview(mode) {
+        if (!reviewModal) return;
+
+        reviewModalMode = mode === 'submit' ? 'submit' : 'review';
+        reviewModalFilter = 'all';
+
+        var total = state.questions.length;
+        var answered = state.questions.filter(hasAnswer).length;
+        var unanswered = total - answered;
+        var flagged = Object.keys(state.flagged).length;
+
+        if (reviewModalTitle) {
+            reviewModalTitle.textContent = reviewModalMode === 'submit' ? 'Review before submit' : 'Quiz Review';
         }
+        if (reviewModalSummary) {
+            reviewModalSummary.textContent = 'Answered ' + answered + ' of ' + total + ' • Unanswered ' + unanswered + ' • Flagged ' + flagged + '.';
+        }
+        if (reviewModalSubmit) {
+            reviewModalSubmit.classList.toggle('hidden', reviewModalMode !== 'submit');
+        }
+
+        buildReviewModalFilters(answered, unanswered, flagged);
+        renderReviewModalList('all');
         reviewModal.classList.remove('hidden');
     }
 
-    if (reviewBtn) reviewBtn.addEventListener('click', openReview);
+    if (reviewBtn) reviewBtn.addEventListener('click', function () {
+        openReview('review');
+    });
+    if (reviewModalSubmit) reviewModalSubmit.addEventListener('click', function () {
+        submitQuiz(false, true);
+    });
     if (reviewModalClose) reviewModalClose.addEventListener('click', function () {
         if (reviewModal) reviewModal.classList.add('hidden');
     });

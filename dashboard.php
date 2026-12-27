@@ -100,6 +100,7 @@ require_once __DIR__ . '/includes/header.php';
                 <h2 data-i18n="dashboard.choose_category">Choose a Category</h2>
                 <p data-i18n="dashboard.choose_category_sub">Every attempt is saved to your profile and counted on the leaderboard.</p>
             </div>
+            <a href="browse.php" class="btn btn-secondary btn-sm">Browse All Quizzes</a>
         </div>
         <div id="dashboardCategories" class="category-grid">
             <div class="skeleton-card"></div>

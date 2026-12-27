@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
 
+    ini_set('session.cache_limiter', '');
     session_set_cookie_params([
         'lifetime' => 60 * 60 * 24 * 7, // 7 days
         'path'     => '/',

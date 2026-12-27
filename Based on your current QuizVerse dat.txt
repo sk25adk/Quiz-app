@@ -1540,3 +1540,194 @@ Here’s a comprehensive add-on roadmap for the Quiz app (PHP 8 + MySQL/MariaDB 
 10. Establish a measurement/iteration loop: usability tests, privacy-conscious analytics/events, before/after metrics, prioritization matrix, and a design review checklist.
 
 Start with Beginner 1–5, then Intermediate 3–5; verify each change on desktop and mobile with keyboard-only use before moving on.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+QuizVerse already has categories, MCQ quizzes, modes, results/review, certificates, share links, bookmarks, reports, gamification, leaderboards, 2FA, i18n, admin analytics/exports, and missed-question practice. Here are additions/depth, ordered from beginner to expert.
+
+## Beginner — low risk, quick wins
+1. **Quiz search/filter/sort** — search by title, filter by category/difficulty/level/tags, sort recent/popular/hardest.
+2. **Resume unfinished quiz** — save draft answers and current question; restore on next visit, with a clear “Resume / Start over” option.
+3. **Flag + question navigator** — flag questions, show a grid of answered/unanswered/flagged, and “Review before submit” with filters.
+4. **Keyboard shortcuts** — `1`–`4` answer, arrow/next/previous, submit, `Esc` to close; show a shortcuts overlay.
+5. **Accessibility pass** — focus trapping in modals, visible focus, `aria-live` feedback, keyboard-operable controls, contrast checks, reduced motion.
+6. **Consistent state patterns** — skeletons, empty states, error states with retry, and success states across every page/API.
+7. **Theme/language polish** — system-preference default, persistent choice, mobile-menu placement, locale-aware dates/numbers, RTL checks.
+8. **Share/print result** — shareable result image/link with preview, print-friendly summary, browser Print → PDF.
+9. **Account settings** — change password, email verification, avatar upload/crop, bio/favorite category, active sessions.
+10. **Onboarding** — pick interests/levels, get suggested categories, guided first quiz, lightweight progress goals.
+11. **Better personal stats** — accuracy trend, average time per question, weak categories, streak calendar.
+12. **New mode ideas** — blind mode, exam mode, mixed review, lives/hearts mode, audio-only mode.
+
+## Intermediate — new tables/API/pages
+13. **More question types** — multi-select, true/false, fill-in-blank, matching, ordering; store correct options and partial credit.
+14. **Quiz configuration** — hints, lives, pass mark, random question order, option shuffle, review allowed/not, time limits.
+15. **Attempt comparison** — compare two attempts, see improvement, weak areas, and a one-click “Retry missed questions”.
+16. **Spaced repetition basics** — schedule review of missed questions, show “due for review”, simple intervals.
+17. **Leaderboard depth** — daily/weekly/monthly/all-time, category-specific boards, rank changes, friends/teams if scope allows.
+18. **Notifications** — in-app bell, email reminders, daily-challenge nudges, preferences/digest; push later.
+19. **Admin content operations** — CSV/JSON import/export, bulk edit/duplicate/archive, validation reports, templates/question banks.
+20. **Admin moderation/roles** — reports queue, suspend users/questions, role permissions, filtered/audited actions.
+21. **Learning analytics** — per-question difficulty, distractor analysis, time per question, abandonment, answer distribution.
+22. **Certificates v2** — unique ID, public verify page, QR code, downloadable/printable certificate, share link.
+23. **Rich media** — audio/video/images with captions/transcripts, upload validation, image optimization/CDN.
+24. **Assignments/classes** — assign quizzes to users/classes, due dates, teacher view, basic grades (if education audience).
+25. **Question feedback** — comments/votes/upvotes on questions, community edits with moderation.
+26. **Reward expansion** — streak repairs, seasonal badges, quests, milestones, small rewards.
+
+## Advanced — specialized/longer
+27. **Real-time multiplayer/rooms** — live games, synchronized timer, live leaderboard, spectators. On InfinityFree prefer AJAX polling; WebSocket/external hosting for true real-time.
+28. **Adaptive difficulty** — choose next question by ability/difficulty (IRT-lite or full IRT), shorter personalized quizzes.
+29. **AI assistance** — generate questions/explanations, auto-tag, detect duplicates/quality issues; require human review, API keys, cost/privacy rules.
+30. **Advanced spaced repetition** — FSRS/SM-2 style scheduling, review calendar, retention estimates.
+31. **Anti-cheat/fairness** — randomization, timing/behavior anomaly detection, question exposure tracking; publish a transparent policy.
+32. **Essay/short-answer grading** — manual grading, rubrics, partial credit, feedback, audit trail.
+33. **Offline PWA** — cache shell/assets, queue quiz/submission, sync on reconnect, conflict rules. Requires service-worker registration; currently `sw.js` is not registered.
+34. **Web Push/digests** — subscriptions, permission handling, notification preferences.
+35. **Social layer** — follows, friend leaderboards, activity feed, comments; needs moderation/privacy.
+36. **Multi-tenant/classrooms/orgs** — isolated data, roles, assignments, per-tenant analytics.
+
+## Expert/scale/platform
+37. **Learning paths/courses** — lessons, prerequisites, competencies, learning outcomes, progress across quizzes.
+38. **Public API/OpenAPI** — token auth, API versioning, rate limits, webhooks, SDK/docs.
+39. **Advanced proctoring/security** — webcam/lockdown/large-scale anomaly detection; privacy/legal review required.
+40. **Performance/scale** — DB indexes/query optimization, caching, CDN, image optimization, queues/cron, OPcache, HTTP/2, load testing.
+41. **Quality/ops** — PHPUnit/Pest, Playwright E2E, ESLint/Prettier, PHPStan/Psalm, CI, backups, monitoring/alerting.
+42. **Privacy/compliance** — GDPR/CCPA export/delete/consent, cookie banner, data retention, audit trails.
+43. **Marketplace/monetization** — verified question authors, paid quizzes/courses, subscriptions, refunds; high complexity.
+44. **SSO/enterprise** — Google/Microsoft login, SAML/SCIM, enterprise roles/audit.
+
+## Recommended first five
+1. Search/filter + resume quiz + flag/review before submit — high UX impact, low risk.
+2. Attempt comparison + “retry missed” + basic trend chart — strengthens learning loop.
+3. Admin CSV/JSON import/export + bulk edit + per-question analytics — operational value.
+4. Certificate verify page + QR + share image — motivation and credibility.
+5. Accessibility/keyboard/empty-state pass — quality and retention.
+
+## Practical constraints
+- InfinityFree limits background processes/WebSockets; use polling, cron, or external services for real-time/push.
+- No Composer/PHPMailer/dompdf/mpdf here: PDF can use browser Print, or add a library/server stack if allowed; email needs SMTP.
+- AI/push/email need external keys/services and cost/privacy handling.
+- Offline PWA needs a service worker registration and careful cache policy; keep API/session data out of broad caches.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
