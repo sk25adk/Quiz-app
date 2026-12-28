@@ -6,6 +6,10 @@ function app_base_url() {
     $dir = rtrim($dir, '/');
     if (basename($dir) === 'api') $dir = dirname($dir);
     if ($dir === '/' || $dir === '.') $dir = '';
+    $dir = urldecode($dir);
+    if ($dir !== '') {
+        $dir = implode('/', array_map('rawurlencode', explode('/', $dir)));
+    }
     return $https . '://' . $host . $dir;
 }
 

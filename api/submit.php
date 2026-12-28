@@ -3,6 +3,7 @@ require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/quiz_helpers.php';
 require_once __DIR__ . '/../config/gamification.php';
+require_once __DIR__ . '/../config/certificates.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['success' => false, 'error' => 'Method not allowed.'], 405);
@@ -170,6 +171,8 @@ try {
         ]);
     }
 
+    $certificate = ensureCertificateForAttempt($pdo, $attemptId);
+
     $pdo->commit();
     unset($_SESSION['active_quiz']);
 
@@ -195,7 +198,9 @@ try {
             'time_taken_seconds' => $timeTaken,
             'percentile'         => $percentile,
             'comparable_attempts'=> $comparable,
-            'certificate_ready'  => ($percentage >= 80),
+            'certificate_ready'  => ($percentage >= 80 && $certificate !== null),
+            'certificate_code' => $certificate['certificate_code'] ?? null,
+            'certificate_url'  => $certificate ? certificateVerifyUrl($certificate['certificate_code']) : null,
             'gamification'       => $gamification,
             'review'             => $review,
         ],

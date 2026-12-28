@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/auth.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/gamification.php';
+require_once __DIR__ . '/../config/certificates.php';
 requireLoginPage();
 $user = getCurrentUser();
 
@@ -137,15 +138,19 @@ if ($method === 'GET') {
     $certStmt->execute([':uid' => $user['id']]);
     $certificates = [];
     foreach ($certStmt->fetchAll() as $c) {
-        $certCode = 'QV-' . strtoupper(substr(md5((string)$c['id'] . '-' . $user['username']), 0, 8));
+        $cert = ensureCertificateForAttempt($pdo, (int)$c['id']);
+        if (!$cert) {
+            continue;
+        }
         $certificates[] = [
-            'attempt_id' => (int)$c['id'],
-            'code' => $certCode,
-            'category_name' => (string)$c['category_name'],
-            'score' => (int)$c['score'],
-            'total_questions' => (int)$c['total_questions'],
-            'percentage' => round((float)$c['percentage'], 1),
-            'created_at' => (string)$c['created_at'],
+            'attempt_id' => (int)$cert['attempt_id'],
+            'code' => (string)$cert['certificate_code'],
+            'verify_url' => certificateVerifyUrl((string)$cert['certificate_code']),
+            'category_name' => (string)$cert['category_name'],
+            'score' => (int)$cert['score'],
+            'total_questions' => (int)$cert['total_questions'],
+            'percentage' => round((float)$cert['percentage'], 1),
+            'created_at' => (string)$cert['issued_at'],
         ];
     }
 

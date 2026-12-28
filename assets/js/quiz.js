@@ -489,7 +489,11 @@ renderResults(res.result, bm);
         if (certBtn) {
             if (result.certificate_ready && result.attempt_id) {
                 certBtn.classList.remove('hidden');
-                certBtn.href = 'certificate.php?attempt=' + encodeURIComponent(result.attempt_id);
+                if (result.certificate_code) {
+                    certBtn.href = 'certificate.php?code=' + encodeURIComponent(result.certificate_code);
+                } else {
+                    certBtn.href = 'certificate.php?attempt=' + encodeURIComponent(result.attempt_id);
+                }
             } else {
                 certBtn.classList.add('hidden');
                 certBtn.href = '#';

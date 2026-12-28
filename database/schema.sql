@@ -121,6 +121,29 @@ CREATE TABLE IF NOT EXISTS quiz_attempt_answers (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- --------------------------------------------------------
+-- Certificates (v2: unique public code, verification, share link)
+-- --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS certificates (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    certificate_code VARCHAR(32) NOT NULL,
+    attempt_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    category_id INT UNSIGNED NOT NULL,
+    issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_revoked TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_certificate_code (certificate_code),
+    UNIQUE KEY uq_certificate_attempt (attempt_id),
+    KEY idx_certificate_user (user_id, issued_at),
+    CONSTRAINT fk_certificate_attempt
+        FOREIGN KEY (attempt_id) REFERENCES quiz_attempts(id) ON DELETE CASCADE,
+    CONSTRAINT fk_certificate_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_certificate_category
+        FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
 -- App settings table
 -- --------------------------------------------------------
 CREATE TABLE IF NOT EXISTS app_settings (

@@ -75,7 +75,7 @@
             }
 
             document.getElementById('certificateList').innerHTML = (data.certificates || []).length ? data.certificates.map(function (c) {
-                return '<div class="bookmark-item"><div class="bookmark-body"><strong>' + api.escapeHtml(c.category_name) + '</strong> · ' + c.percentage + '%<br><span class="table-sub">' + api.escapeHtml(c.code) + ' · ' + api.escapeHtml(c.created_at) + '</span></div><a class="btn btn-ghost btn-sm" href="certificate.php?attempt=' + c.attempt_id + '">View</a></div>';
+                return '<div class="bookmark-item"><div class="bookmark-body"><strong>' + api.escapeHtml(c.category_name) + '</strong> · ' + c.percentage + '%<br><span class="table-sub">' + api.escapeHtml(c.code) + ' · ' + api.escapeHtml(c.created_at) + '</span></div><a class="btn btn-ghost btn-sm" href="certificate.php?code=' + encodeURIComponent(c.code) + '">View</a></div>';
             }).join('') : '';
             if (!(data.certificates || []).length) {
                 QuizUI.render(document.getElementById('certificateList'), {

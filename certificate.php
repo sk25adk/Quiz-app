@@ -1,83 +1,97 @@
 <?php
 require_once __DIR__ . '/config/auth.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/config/certificates.php';
 requireLoginPage();
 
 $attemptId = isset($_GET['attempt']) ? (int)$_GET['attempt'] : 0;
+$code = isset($_GET['code']) ? trim((string)$_GET['code']) : '';
 $user = getCurrentUser();
 $cert = null;
 $errorMsg = '';
 
-if ($attemptId <= 0) {
-    $errorMsg = 'Missing or invalid certificate attempt ID.';
-} else {
-    try {
-        $pdo = getDB();
+try {
+    $pdo = getDB();
+
+    if ($attemptId > 0) {
         $stmt = $pdo->prepare('
-            SELECT
-                a.id,
-                a.user_id,
-                a.score,
-                a.total_questions,
-                a.percentage,
-                a.time_taken_seconds,
-                a.created_at,
-                u.username,
-                c.name AS category_name,
-                c.accent_color
-            FROM quiz_attempts a
-            INNER JOIN users u ON u.id = a.user_id
-            INNER JOIN categories c ON c.id = a.category_id
-            WHERE a.id = :id
+            SELECT id, user_id, percentage
+            FROM quiz_attempts
+            WHERE id = :id
             LIMIT 1
         ');
         $stmt->execute([':id' => $attemptId]);
-        $row = $stmt->fetch();
+        $attempt = $stmt->fetch();
 
-        if (!$row) {
+        if (!$attempt) {
             $errorMsg = 'Quiz attempt not found.';
-        } elseif ((int)$row['user_id'] !== $user['id'] && !isAdmin()) {
+        } elseif ((int)$attempt['user_id'] !== $user['id'] && !isAdmin()) {
             $errorMsg = 'You do not have permission to view this certificate.';
-        } elseif ((float)$row['percentage'] < 80) {
+        } elseif ((float)$attempt['percentage'] < 80) {
             $errorMsg = 'Certificates unlock when you score 80% or higher in a category quiz.';
         } else {
-            $cert = $row;
+            $cert = ensureCertificateForAttempt($pdo, $attemptId);
+            if (!$cert) {
+                $errorMsg = 'Could not create your certificate. Please try again.';
+            }
         }
-    } catch (PDOException $e) {
-        $errorMsg = 'Could not load certificate details.';
+    } elseif ($code !== '') {
+        $cert = certificateRowByCode($pdo, $code);
+        if (!$cert) {
+            $errorMsg = 'Certificate not found. Check the code and try again.';
+        } elseif ((int)$cert['user_id'] !== $user['id'] && !isAdmin()) {
+            $errorMsg = 'You do not have permission to view this certificate.';
+        }
+    } else {
+        $errorMsg = 'Missing or invalid certificate code or attempt ID.';
     }
+
+    if ($cert && (int)$cert['is_revoked'] === 1) {
+        $cert = null;
+        $errorMsg = 'This certificate has been revoked.';
+    }
+} catch (PDOException $e) {
+    $errorMsg = 'Could not load certificate details.';
 }
 
 $pageTitle = 'Certificate of Achievement — QuizVerse';
 $activePage = 'dashboard';
+$pageScripts = [];
 require_once __DIR__ . '/includes/header.php';
-?>
 
-<section class="section">
-    <div class="container" style="max-width: 920px;">
-        <?php if ($errorMsg !== ''): ?>
+if ($errorMsg !== '' || !$cert):
+?>
+    <section class="section">
+        <div class="container" style="max-width: 920px;">
             <div class="quiz-card center-state">
                 <h2>Certificate Unavailable</h2>
-                <p><?= e($errorMsg) ?></p>
+                <p><?= e($errorMsg !== '' ? $errorMsg : 'Certificate could not be loaded.') ?></p>
                 <a href="dashboard.php" class="btn btn-primary">Back to Dashboard</a>
             </div>
-        <?php else:
-            $pct = round((float)$cert['percentage']);
-            $issued = date('F j, Y', strtotime((string)$cert['created_at']));
-            $certCode = 'QV-' . strtoupper(substr(md5($cert['id'] . '-' . $cert['username']), 0, 8));
-            $shareText = sprintf(
-                'I scored %d%% (%d/%d) on the %s quiz on QuizVerse! Certificate: %s',
-                $pct,
-                (int)$cert['score'],
-                (int)$cert['total_questions'],
-                $cert['category_name'],
-                $certCode
-            );
-        ?>
+        </div>
+    </section>
+<?php
+else:
+    $pct = round((float)$cert['percentage']);
+    $issued = date('F j, Y', strtotime((string)$cert['issued_at']));
+    $shareUrl = certificateVerifyUrl((string)$cert['certificate_code']);
+    $shareText = sprintf(
+        'I scored %d%% (%d/%d) on the %s quiz on QuizVerse! Certificate %s — verify it here: %s',
+        $pct,
+        (int)$cert['score'],
+        (int)$cert['total_questions'],
+        $cert['category_name'],
+        $cert['certificate_code'],
+        $shareUrl
+    );
+?>
+    <section class="section">
+        <div class="container" style="max-width: 1000px;">
             <div class="cert-actions no-print">
                 <a href="dashboard.php" class="btn btn-ghost btn-sm">&larr; Dashboard</a>
-                <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
-                    <button type="button" class="btn btn-secondary btn-sm" id="copyShareBtn">Copy Share Text</button>
+                <div class="cert-actions-right">
+                    <button type="button" class="btn btn-secondary btn-sm" id="copyShareBtn">Copy Share Link</button>
+                    <a class="btn btn-secondary btn-sm" href="verify.php?code=<?= e(rawurlencode((string)$cert['certificate_code'])) ?>" target="_blank" rel="noopener">Open Verification Page</a>
                     <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">Save PDF / Print</button>
                     <button type="button" class="btn btn-primary btn-sm" id="downloadPngBtn">Download PNG</button>
                 </div>
@@ -90,7 +104,8 @@ require_once __DIR__ . '/includes/header.php';
                  data-total="<?= (int)$cert['total_questions'] ?>"
                  data-pct="<?= $pct ?>"
                  data-issued="<?= e($issued) ?>"
-                 data-code="<?= e($certCode) ?>"
+                 data-code="<?= e($cert['certificate_code']) ?>"
+                 data-share-url="<?= e($shareUrl) ?>"
                  data-share="<?= e($shareText) ?>">
                 <div class="cert-border-inner">
                     <div class="cert-brand">QUIZ<span>VERSE</span></div>
@@ -115,31 +130,55 @@ require_once __DIR__ . '/includes/header.php';
                         </div>
                     </div>
 
+                    <div class="cert-verify">
+                        <div class="cert-qr" id="certQr" role="img" aria-label="QR code for certificate verification"></div>
+                        <div class="cert-verify-copy">
+                            <span class="cert-verify-label">Verify instantly</span>
+                            <p>Scan the QR code or open the public verification page to confirm this certificate.</p>
+                            <code class="cert-code"><?= e($cert['certificate_code']) ?></code>
+                            <a href="<?= e($shareUrl) ?>" target="_blank" rel="noopener">Open verification page</a>
+                        </div>
+                    </div>
+
                     <div class="cert-footer">
-                        <span>Certificate ID: <code><?= e($certCode) ?></code></span>
+                        <span>Certificate ID: <code><?= e($cert['certificate_code']) ?></code></span>
                         <span>Verified by QuizVerse</span>
                     </div>
                 </div>
             </div>
-        <?php endif; ?>
-    </div>
-</section>
+        </div>
+    </section>
+<?php endif; ?>
 
 <?php if ($cert): ?>
+<script src="assets/js/qrcode.js?v=1"></script>
 <script>
 (function () {
     var card = document.getElementById('certCard');
-    var downloadBtn = document.getElementById('downloadPngBtn');
+    var qrUrl = card.getAttribute('data-share-url') || '';
     var copyBtn = document.getElementById('copyShareBtn');
+    var downloadBtn = document.getElementById('downloadPngBtn');
+
+    try {
+        var qr = qrcode(0, 'M');
+        qr.addData(qrUrl);
+        qr.make();
+        document.getElementById('certQr').innerHTML = qr.createSvgTag(4, 0, 'Certificate verification QR code');
+    } catch (e) {
+        document.getElementById('certQr').textContent = 'QR unavailable';
+    }
 
     if (copyBtn) {
         copyBtn.addEventListener('click', function () {
-            var text = card.getAttribute('data-share');
             if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(text).then(function () {
+                navigator.clipboard.writeText(qrUrl).then(function () {
                     copyBtn.textContent = 'Copied!';
-                    setTimeout(function () { copyBtn.textContent = 'Copy Share Text'; }, 1800);
+                    setTimeout(function () { copyBtn.textContent = 'Copy Share Link'; }, 1800);
+                }).catch(function () {
+                    window.prompt('Copy this verification link:', qrUrl);
                 });
+            } else {
+                window.prompt('Copy this verification link:', qrUrl);
             }
         });
     }
@@ -158,7 +197,6 @@ require_once __DIR__ . '/includes/header.php';
             canvas.height = 760;
             var ctx = canvas.getContext('2d');
 
-            // Background gradient
             var grad = ctx.createLinearGradient(0, 0, 1200, 760);
             grad.addColorStop(0, '#0b1020');
             grad.addColorStop(0.5, '#151e35');
@@ -166,7 +204,6 @@ require_once __DIR__ . '/includes/header.php';
             ctx.fillStyle = grad;
             ctx.fillRect(0, 0, 1200, 760);
 
-            // Outer & inner gold/indigo borders
             ctx.strokeStyle = '#6366f1';
             ctx.lineWidth = 6;
             ctx.strokeRect(28, 28, 1144, 704);
@@ -200,7 +237,6 @@ require_once __DIR__ . '/includes/header.php';
             ctx.font = 'bold 42px Inter, Arial, sans-serif';
             ctx.fillText(category, 600, 455);
 
-            // Stats row
             var cols = [
                 { label: 'SCORE', val: score, x: 320 },
                 { label: 'ACCURACY', val: pct, x: 600 },
@@ -214,6 +250,27 @@ require_once __DIR__ . '/includes/header.php';
                 ctx.font = 'bold 28px Inter, Arial, sans-serif';
                 ctx.fillText(c.val, c.x, 580);
             });
+
+            var qr = qrcode(0, 'M');
+            qr.addData(qrUrl);
+            qr.make();
+            var qrSize = 160;
+            var qrX = 1200 - 48 - qrSize;
+            var qrY = 560;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(qrX - 14, qrY - 14, qrSize + 28, qrSize + 28);
+            var cell = qrSize / qr.getModuleCount();
+            ctx.fillStyle = '#0b1020';
+            for (var row = 0; row < qr.getModuleCount(); row++) {
+                for (var col = 0; col < qr.getModuleCount(); col++) {
+                    if (qr.isDark(row, col)) {
+                        ctx.fillRect(qrX + col * cell, qrY + row * cell, cell + 0.4, cell + 0.4);
+                    }
+                }
+            }
+            ctx.fillStyle = '#64748b';
+            ctx.font = '16px monospace';
+            ctx.fillText('Scan to verify', qrX + qrSize / 2, qrY + qrSize + 34);
 
             ctx.fillStyle = '#64748b';
             ctx.font = '18px monospace';
